@@ -352,8 +352,17 @@
     <p class="use-foot">Treat a result as a to-do list before an upgrade, then run your own tests. Every page and option: docs/radar/OPTIONS.md.</p>
   </section>
 
+  <!-- 3 – Try it: sample inputs and what to expect -->
+  <section class="slide use-slide" data-slide="3">
+    <div class="slide-num">Try it</div>
+    <h1 class="slide-title">Try it with <span class="em">sample files and repos</span></h1>
+    <p class="slide-lead">Each sample has a known result, so you can see what Radar finds and what it admits it does not know. Results are from the live site on 2026-12-16.</p>
+    <div class="use-grid"><div class="use-card"><h3>Quick check: an old Python file</h3><p>Paste old-python/requirements.txt (8 dependencies, all pinned old).</p><p>anthropic 1.12.1 to 2.21.0 shows about 100 breaking changes. openai, crewai, llama-index-core and mcp list their changes too; requests is shown as not tracked.</p></div><div class="use-card"><h3>Quick check: an old Node file</h3><p>Paste old-node/package.json.</p><p>@anthropic-ai/sdk 0.132.1 to 1.21.0 shows 6 breaking changes (HUMAN_PROMPT, AI_PROMPT and completions removed). @modelcontextprotocol/sdk 1.29.0 to 1.32.2 shows 6 security advisories.</p></div><div class="use-card"><h3>Quick check: the honest limits</h3><p>up-to-date/requirements.txt: every package says &quot;at the latest version Radar knows&quot;.</p><p>not-tracked/requirements.txt: &quot;Radar does not track this package, so nothing is known about it. That is not the same as safe.&quot;</p><p>One line, openai==1.11.1: Radar says its data starts at 3.10.0, so earlier changes are not covered.</p></div><div class="use-card"><h3>Scan my repo (a few cents, 3 a day)</h3><p>github.com/openai/openai-quickstart-python: one file, openai==1.11.1. Best first test.</p><p>github.com/openai/openai-quickstart-node (openai ^4.79.2); modelcontextprotocol/quickstart-resources (nearly current); langchain-ai/langgraph-example (no versions given).</p><p>These were not run for this page, so no result is claimed.</p></div></div>
+    <p class="use-foot">Files are in docs/radar/test-data/ (README.md says what to expect for each). Skip very large repos: the scan reads at most 8 candidates.</p>
+  </section>
+
   <!-- 2 — The system in 3D -->
-  <section class="slide scene-slide" data-slide="3">
+  <section class="slide scene-slide" data-slide="4">
     <div class="slide-num">The system</div>
     <h1 class="slide-title">Two containers, one database, <span class="em">four outside services</span></h1>
     <p class="slide-lead"><strong>radar-web</strong> serves published data, answers Ask Radar and runs the upgrade agent on background threads. <strong>radar-batch</strong> collects releases, API surfaces and advisories on timers and builds the nightly digest. Both share one SQLite file; published data is immutable releases checked by hash.</p>
@@ -367,14 +376,14 @@
       <li><b>GitHub</b> releases for batch; repository snapshots for the agent</li>
       <li><b>Sources</b> PyPI, npm, OSV advisories, arXiv, Hacker News, MCP registry</li>
     </ul>
-    <div class="canvas-wrap" id="canvas-3" style="flex:1;">
+    <div class="canvas-wrap" id="canvas-4" style="flex:1;">
       <div class="canvas-wait">Loading the 3D view. It needs an internet connection for the 3D library.</div>
       <div class="canvas-hint">Coloured dot = request or data · white dot = the reply coming back · drag to rotate</div>
     </div>
   </section>
 
   <!-- 4 – Flowchart: pick a case to light its path -->
-  <section class="slide diag-slide" data-slide="4">
+  <section class="slide diag-slide" data-slide="5">
     <div class="slide-num">How data flows</div>
     <h1 class="slide-title">Four ways through Radar: <span class="em">digest, check, ask, scan</span></h1>
     <p class="slide-lead">Collectors feed one database; a nightly job clusters and scores in code and a model only writes short notes. Visitors reach the data four ways, and each way is a different path through the same pieces. Pick a case to light its path.</p>
@@ -388,7 +397,7 @@
   </section>
 
   <!-- 5 – The tools: what each does and why -->
-  <section class="slide stack-slide" data-slide="5">
+  <section class="slide stack-slide" data-slide="6">
     <div class="slide-num">The tools</div>
     <h1 class="slide-title">Which tool does what, <span class="em">and why that one</span></h1>
     <p class="slide-lead">Every tool in the stack, what it does here and why it was chosen over the alternative.</p>
@@ -408,7 +417,7 @@
   </section>
 
   <!-- 3 — Models explain, code decides -->
-  <section class="slide" data-slide="6">
+  <section class="slide" data-slide="7">
     <div class="slide-num">The rule behind every design choice</div>
     <h1 class="slide-title">Models explain, <span class="em">code decides</span></h1>
     <p class="slide-lead">A model may write a digest note, plan an investigation or draft a patch. Every number, score, version step and finding that reaches a visitor is computed or checked by plain code, so it cannot be talked into a wrong answer by the release notes or source code it is reading.</p>
@@ -431,7 +440,7 @@
   </section>
 
   <!-- 4 — Digest pipeline -->
-  <section class="slide scene-slide" data-slide="7">
+  <section class="slide scene-slide" data-slide="8">
     <div class="slide-num">The nightly digest</div>
     <h1 class="slide-title">Four collectors, one digest, <span class="em">facts first</span></h1>
     <p class="slide-lead">Collectors run on timers and feed one database. The nightly digest clusters and scores in code; only then does a model write short notes, which must pass schema and citation checks. Publishing writes a new immutable release and flips <code class="k">CURRENT</code>.</p>
@@ -444,14 +453,14 @@
       <li><b>notes</b> one model, $0.03 a day cap, schema and citations checked</li>
       <li><b>publish</b> new release; old digests are never rewritten</li>
     </ul>
-    <div class="canvas-wrap" id="canvas-7" style="flex:1;">
+    <div class="canvas-wrap" id="canvas-8" style="flex:1;">
       <div class="canvas-wait">Loading the 3D view.</div>
       <div class="canvas-hint">Dots show data moving one way, collectors to the published release · drag to rotate</div>
     </div>
   </section>
 
   <!-- 5 — Signal worked example -->
-  <section class="slide" data-slide="8">
+  <section class="slide" data-slide="9">
     <div class="slide-num">Worked example: one real cluster</div>
     <h1 class="slide-title">Signal 69, <span class="em">and no model note</span></h1>
     <p class="slide-lead">Cluster <code class="k">c15376</code> from the published digest of 4 Nov 2026: the <code class="k">langchain-anthropic==1.7.9</code> release, one item from one official source.</p>
@@ -478,7 +487,7 @@ gh-langchain · official · 2026-11-02</div>
   </section>
 
   <!-- 6 — API diffs -->
-  <section class="slide" data-slide="9">
+  <section class="slide" data-slide="10">
     <div class="slide-num">How breaking changes are found</div>
     <h1 class="slide-title">Read the source, <span class="em">never run it</span></h1>
     <div class="card-grid two" style="align-items:start">
@@ -502,7 +511,7 @@ gh-langchain · official · 2026-11-02</div>
   </section>
 
   <!-- 7 — Release timeline in 3D -->
-  <section class="slide scene-slide" data-slide="10">
+  <section class="slide scene-slide" data-slide="11">
     <div class="slide-num">What Radar has recorded</div>
     <h1 class="slide-title">157 version steps, <span class="em">16 that break</span></h1>
     <p class="slide-lead">One row per tracked package and one tile per version step in the published <code class="k">upgrade.json</code>, newest step on the right. A red tower is a step with breaking API changes, taller for more (log scale); amber tiles have deprecations only.</p>
@@ -510,7 +519,7 @@ gh-langchain · official · 2026-11-02</div>
       <div class="callout-big"><div class="big">307</div><div class="lbl">breaking changes in one step: llama-index-core 0.13.6 → 0.14.24</div>
         <div class="desc">141 of 157 steps (90%) broke nothing, but 4 patch releases carried 21 breaking changes (openai 3.26.0 → 3.26.1: 11). The next slide has every span.</div></div>
     </div>
-    <div class="canvas-wrap" id="canvas-10" style="flex:1;">
+    <div class="canvas-wrap" id="canvas-11" style="flex:1;">
       <div class="canvas-wait">Loading the 3D view.</div>
       <div class="legend3d"><span style="--c:#ff6b5b">breaking</span><span style="--c:#f5a623">deprecations only</span><span style="--c:#4a4c40">neither</span></div>
       <div class="canvas-hint">Hover a count to see its version step · drag to rotate · upgrade.json, generated 12 Nov 2026</div>
@@ -518,7 +527,7 @@ gh-langchain · official · 2026-11-02</div>
   </section>
 
   <!-- 8 — Table -->
-  <section class="slide" data-slide="11">
+  <section class="slide" data-slide="12">
     <div class="slide-num">The numbers</div>
     <h1 class="slide-title">Every tracked package, <span class="em">its span and its breaks</span></h1>
     <div class="metric-table" style="--cols: 1.6fr 1.2fr 0.6fr 0.7fr 0.8fr">
@@ -542,7 +551,7 @@ gh-langchain · official · 2026-11-02</div>
   </section>
 
   <!-- 9 — Agent graph -->
-  <section class="slide scene-slide" data-slide="12">
+  <section class="slide scene-slide" data-slide="13">
     <div class="slide-num">The upgrade agent</div>
     <h1 class="slide-title">Eight nodes, <span class="em">three of them a model</span></h1>
     <p class="slide-lead">A LangGraph state graph. Fetching, parsing, grounding against Radar's recorded changes, indexing usages, verifying and computing the upgrade path are plain Python; only plan, investigate and the report text use a model. The dashed links are the early exits.</p>
@@ -556,14 +565,14 @@ gh-langchain · official · 2026-11-02</div>
       <li><b>verify</b> code checks every quote against the file</li>
       <li><b>report</b> patch and summary by model; path and difficulty by code</li>
     </ul>
-    <div class="canvas-wrap" id="canvas-12" style="flex:1;">
+    <div class="canvas-wrap" id="canvas-13" style="flex:1;">
       <div class="canvas-wait">Loading the 3D view.</div>
       <div class="canvas-hint">Dashed: no candidates goes straight to report; an empty plan or a spent budget goes straight to verify</div>
     </div>
   </section>
 
   <!-- 10 — A real run -->
-  <section class="slide" data-slide="13">
+  <section class="slide" data-slide="14">
     <div class="slide-num">Worked example: a recorded run</div>
     <h1 class="slide-title">openai 3.15.0 → 3.24.0, <span class="em">one line that breaks</span></h1>
     <p class="slide-lead">The recorded run on the public demo repository <code class="k">upgrade-demo-chat-backend</code>, condensed from its event stream. Three models took part; the whole run cost <strong>$0.000749</strong> and 5,727 tokens.</p>
@@ -593,7 +602,7 @@ result     patch: class Collector:   (base class dropped)</div>
   </section>
 
   <!-- 11 — The verifier -->
-  <section class="slide" data-slide="14">
+  <section class="slide" data-slide="15">
     <div class="slide-num">The gate between the model and the visitor</div>
     <h1 class="slide-title">A finding counts only if <span class="em">its quote is on the line</span></h1>
     <div class="card-grid two" style="align-items:start">
@@ -622,7 +631,7 @@ result     patch: class Collector:   (base class dropped)</div>
   </section>
 
   <!-- 12 — Three recorded runs -->
-  <section class="slide" data-slide="15">
+  <section class="slide" data-slide="16">
     <div class="slide-num">Three recorded runs</div>
     <h1 class="slide-title">Eight findings, <span class="em">eight verified</span></h1>
     <p class="slide-lead">The three runs on the agent page are recordings of real runs on public demo repositories, replayed at no cost. Numbers from their event streams.</p>
@@ -639,7 +648,7 @@ result     patch: class Collector:   (base class dropped)</div>
   </section>
 
   <!-- 13 — Ask Radar + upgrade report -->
-  <section class="slide" data-slide="16">
+  <section class="slide" data-slide="17">
     <div class="slide-num">Two tools that need no model, or no upload</div>
     <h1 class="slide-title">Answers from data, <span class="em">checks in your browser</span></h1>
     <div class="card-grid two" style="align-items:start">
@@ -656,7 +665,7 @@ result     patch: class Collector:   (base class dropped)</div>
   </section>
 
   <!-- 14 — Cost and safety -->
-  <section class="slide" data-slide="17">
+  <section class="slide" data-slide="18">
     <div class="slide-num">Cost and safety controls</div>
     <h1 class="slide-title">Every agent run has <span class="em">a hard ceiling</span></h1>
     <p class="slide-lead">The agent shares the gateway from the common core: the run budget is checked before every model call. Radar adds a time reserve, so a run that spends its investigation time still writes a report.</p>
@@ -684,11 +693,11 @@ ctx.gateway.budget.reserve(REPORT_SECONDS)
   </section>
 
   <!-- 15 — Untrusted input in 3D -->
-  <section class="slide" data-slide="18">
+  <section class="slide" data-slide="19">
     <div class="slide-num">Untrusted input</div>
     <h1 class="slide-title">Everything it reads is untrusted, <span class="em">nothing it reads runs</span></h1>
     <div class="split">
-      <div class="canvas-wrap" id="canvas-18">
+      <div class="canvas-wrap" id="canvas-19">
         <div class="canvas-wait">Loading the 3D view.</div>
         <div class="canvas-hint">Left: untrusted · middle: read, never run · right: what a visitor sees · one dot = data direction</div>
       </div>
@@ -702,7 +711,7 @@ ctx.gateway.budget.reserve(REPORT_SECONDS)
   </section>
 
   <!-- 16 — Decisions -->
-  <section class="slide" data-slide="19">
+  <section class="slide" data-slide="20">
     <div class="slide-num">Decisions and trade-offs</div>
     <h1 class="slide-title">What was chosen, <span class="em">and what it costs</span></h1>
     <div class="metric-table" style="--cols: 1.15fr 0.9fr 1.6fr 1.3fr">
@@ -719,7 +728,7 @@ ctx.gateway.budget.reserve(REPORT_SECONDS)
   </section>
 
   <!-- 17 — Failure, tests, ops -->
-  <section class="slide" data-slide="20">
+  <section class="slide" data-slide="21">
     <div class="slide-num">Failure, testing and operations</div>
     <h1 class="slide-title">Built to fail <span class="em">in a known way</span></h1>
     <div class="card-grid">
@@ -745,7 +754,7 @@ ctx.gateway.budget.reserve(REPORT_SECONDS)
   </section>
 
   <!-- 18 — Summary -->
-  <section class="slide" data-slide="21">
+  <section class="slide" data-slide="22">
     <div class="slide-num">Summary</div>
     <h1 class="slide-title">Read the code, <span class="em">prove every line</span></h1>
     <div class="split">
@@ -772,7 +781,7 @@ ctx.gateway.budget.reserve(REPORT_SECONDS)
   <div class="nav-left"><button class="btn" id="prev-btn">← Prev</button></div>
   <div class="nav-center">
     <div class="step-dots" id="dots" role="group" aria-label="Slides"></div>
-    <div class="step-label">Slide <b id="step-num">1</b> of <b>21</b></div>
+    <div class="step-label">Slide <b id="step-num">1</b> of <b>22</b></div>
   </div>
   <div class="nav-right"><button class="btn primary" id="next-btn">Next →</button></div>
 </footer>
@@ -1216,11 +1225,11 @@ function timelineScene(container) {
 
 const SCENES = {
   1: scopeScene,
-  3: boxScene([-2, 15, 13], [-2, 0, 2], sys, sysLinks, 34),
-  7: boxScene([2, 14, 13], [2, 0, 0], pipe, pipeLinks, 36),
-  10: timelineScene,
-  12: boxScene([-3, 10, 14], [0, 1, 0], agent, agentLinks, 28),
-  18: untrustedScene,
+  4: boxScene([-2, 15, 13], [-2, 0, 2], sys, sysLinks, 34),
+  8: boxScene([2, 14, 13], [2, 0, 0], pipe, pipeLinks, 36),
+  11: timelineScene,
+  13: boxScene([-3, 10, 14], [0, 1, 0], agent, agentLinks, 28),
+  19: untrustedScene,
 };
 
 function start(s) {
