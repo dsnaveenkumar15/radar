@@ -6,7 +6,7 @@ import re
 from radar.versions import same, sort_key
 
 RANGE_TYPES = ("SEMVER", "ECOSYSTEM")
-VERSIONS_CAP = 50        # radar/advisories.py keeps at most this many listed versions per affected entry
+VERSIONS_CAP = 50        # rows stored before "versions_truncated" existed were cut at this many listed versions
 MAX_FIXED = 5
 _RANK = {"introduced": 0, "fixed": 1, "last_affected": 2}
 
@@ -83,7 +83,7 @@ def evaluate(ecosystem: str, version: str, affected) -> str:
             usable = True
             if any(isinstance(v, str) and same(v, version) for v in listed):
                 return "affected"
-            unsure = unsure or len(listed) >= VERSIONS_CAP
+            unsure = unsure or (item["versions_truncated"] if "versions_truncated" in item else len(listed) >= VERSIONS_CAP)
         ranges = item.get("ranges") if isinstance(item.get("ranges"), list) else []
         for r in ranges:
             if not isinstance(r, dict) or r.get("type") not in RANGE_TYPES:

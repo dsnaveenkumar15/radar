@@ -88,3 +88,14 @@ def test_alias_groups_merge_the_same_vulnerability_published_under_several_ids()
     rows = [{"id": "GHSA-1", "aliases": '["CVE-1"]'}, {"id": "PYSEC-1", "aliases": '["CVE-1", "GHSA-1"]'},
             {"id": "GHSA-2", "aliases": "[]"}, {"id": "GHSA-3", "aliases": "not json"}]
     assert [[r["id"] for r in g] for g in alias_groups(rows)] == [["GHSA-1", "PYSEC-1"], ["GHSA-2"], ["GHSA-3"]]
+
+
+def test_a_long_version_list_is_trusted_only_when_it_is_whole():
+    from radar.affected import evaluate
+    ranges = [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "1"}]}]
+    whole = [{"ranges": ranges, "versions": [f"0.{i}" for i in range(300)], "versions_truncated": False}]
+    cut = [{"ranges": ranges, "versions": [f"0.{i}" for i in range(300)], "versions_truncated": True}]
+    assert evaluate("pypi", "3.0", whole) == "not affected"
+    assert evaluate("pypi", "0.5", whole) == "affected"
+    assert evaluate("pypi", "3.0", cut) == "undetermined"
+    assert evaluate("pypi", "0.5", cut) == "affected"

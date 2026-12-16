@@ -13,6 +13,7 @@ log = logging.getLogger("radar.advisories")
 ECOSYSTEMS = {"pypi": "PyPI", "npm": "npm"}
 LOOKBACK_S = 14 * 86400
 MAX_PAGES = 5
+MAX_VERSIONS = 2000     # listed versions kept per affected entry; the longest OSV list seen for the tracked packages is about 700
 _SEVERITY = {"low": "low", "moderate": "medium", "medium": "medium", "high": "high", "critical": "critical"}
 
 
@@ -50,6 +51,18 @@ def fetch_osv(client: httpx.Client, ecosystem: str, name: str) -> list[dict]:
     return vulns
 
 
+def _affected(vuln: dict) -> list[dict]:
+    """What OSV says is affected. The package name stays on each entry because one advisory can touch several packages
+    (radar.affected.for_package picks the right ones); a cut version list is marked, never passed off as whole."""
+    out = []
+    for a in (vuln.get("affected") or [])[:10]:
+        listed = a.get("versions") or []
+        package = a.get("package") if isinstance(a.get("package"), dict) else None
+        out.append({"package": {"name": package.get("name"), "ecosystem": package.get("ecosystem")} if package else None,
+                    "ranges": a.get("ranges"), "versions": listed[:MAX_VERSIONS], "versions_truncated": len(listed) > MAX_VERSIONS})
+    return out
+
+
 def _record(conn, source, vulns: list[dict], now: float) -> None:
     valid = 0
     for v in vulns:
@@ -59,13 +72,15 @@ def _record(conn, source, vulns: list[dict], now: float) -> None:
         valid += 1
         severity, aliases = _severity(v), [a for a in (v.get("aliases") or []) if isinstance(a, str)][:10]
         summary = (v.get("summary") or "").strip() or "Security advisory"
-        affected = [{"ranges": a.get("ranges"), "versions": (a.get("versions") or [])[:50]}
-                    for a in (v.get("affected") or [])][:10]
+        affected = _affected(v)
         fresh = conn.execute(
             "INSERT OR IGNORE INTO radar_advisories(id, ecosystem, package, severity, summary, aliases, published, "
             "affected, first_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (vid, source.package.partition(":")[0], source.package, severity, summary, json.dumps(aliases), published,
              json.dumps(affected), now)).rowcount == 1
+        if not fresh:    # rows stored by older code lacked the package name and cut version lists: refresh them in place
+            conn.execute("UPDATE radar_advisories SET affected=? WHERE id=? AND affected<>?",
+                         (json.dumps(affected), vid, json.dumps(affected)))
         if fresh and published >= now - LOOKBACK_S:
             store.add_item(conn, {"source": "osv", "tier": "official", "kind": "advisory",
                                   "url": f"https://osv.dev/vulnerability/{vid}", "title": f"{vid}: {summary}",
