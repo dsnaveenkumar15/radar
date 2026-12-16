@@ -25,7 +25,7 @@
 <h2 class="section-title">Recorded runs</h2>
 <ul class="agent-showcases">{% for s in showcases %}<li><a href="/agent/runs/{{ s.id }}">{{ s.input.repo_url or s.input.filename or s.id }}</a></li>{% endfor %}</ul>
 {% endif %}
-<script src="/static/radar-agent.js?v=3"></script>
+<script src="/static/radar-agent.js?v=4"></script>
 {% else %}
 <p>Paste a <span class="mono">requirements.txt</span>, <span class="mono">package.json</span>, <span class="mono">package-lock.json</span>, <span class="mono">poetry.lock</span> or <span class="mono">uv.lock</span>, <span class="mono">Pipfile.lock</span> or <span class="mono">yarn.lock</span> (v1). <span class="mono">pnpm-lock.yaml</span> is not supported yet. Radar lists the breaking changes, deprecations, migrations and security advisories between your versions and the latest. The file is read in your browser and never leaves your browser; no model is involved. To find the lines of your own code that break, use <a href="/upgrade?mode=deep">Scan my repo</a>.</p>
 <form id="upgrade-form">

@@ -1,5 +1,17 @@
 "use strict";
 (function () {
+  // The plan's reasons often begin with the candidate id already ("C1 · ..."); show the id once.
+  function planLabel(id, reason) {
+    const text = String(reason || "").trim();
+    const lead = text.slice(0, id.length).toLowerCase() === id.toLowerCase() ? text.slice(id.length) : null;
+    if (lead === null || /^[a-z0-9_]/i.test(lead)) return text ? id + " · " + text : id;
+    const rest = lead.replace(/^[\s·:\-\u2013\u2014]+/, "");
+    return rest ? id + " · " + rest : id;
+  }
+
+  if (typeof module !== "undefined" && module.exports) module.exports = {planLabel: planLabel};
+  if (typeof document === "undefined") return;
+
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 
   const form = document.getElementById("agent-form");
@@ -45,7 +57,7 @@
       trace.appendChild(el("li", "trace-info", p.text));
     } else if (e.type === "plan") {
       const li = el("li", "trace-plan", "Plan: ");
-      p.order.forEach((o) => li.appendChild(el("span", "chip", o.id + " · " + o.reason)));
+      p.order.forEach((o) => li.appendChild(el("span", "chip", planLabel(o.id, o.reason))));
       trace.appendChild(li);
     } else if (e.type === "candidate") {
       let c = cards[p.id];

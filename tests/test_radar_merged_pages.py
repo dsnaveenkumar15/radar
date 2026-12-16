@@ -1,5 +1,9 @@
 """Radar's menu has four entries; the pages behind the old tabs are reached from them."""
+import json
 import re
+import shutil
+import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -19,6 +23,8 @@ def switch_links(html: str) -> list[tuple[str, str, bool]]:
         return []
     return [(m.group(1), m.group(3), "aria-current" in m.group(2))
             for m in re.finditer(r'<a href="([^"]+)"([^>]*)>([^<]+)</a>', found.group(2))]
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture
@@ -163,3 +169,21 @@ def test_ask_cuts_a_long_question_from_the_address(published):
 def test_the_sources_page_title_is_just_the_title(published):
     html = client(published).get("/sources").text
     assert re.search(r"<title>Sources · Radar</title>", html)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_plan_chip_does_not_repeat_the_candidate_id():
+    script = ("const m = require('./web/static/radar-agent.js');"
+              "console.log(JSON.stringify(["
+              "m.planLabel('c1', 'C1 · removal breaks the import'),"
+              "m.planLabel('c1', 'c1: removal breaks the import'),"
+              "m.planLabel('c1', 'C1 - removal breaks the import'),"
+              "m.planLabel('c1', 'removal breaks the import'),"
+              "m.planLabel('c1', 'c10 · other candidate'),"
+              "m.planLabel('c1', 'c1'),"
+              "m.planLabel('c1', ''),"
+              "m.planLabel('c1', undefined)]))")
+    out = subprocess.run([shutil.which("node"), "-e", script], cwd=ROOT, capture_output=True, encoding="utf-8", check=True).stdout
+    assert json.loads(out) == ["c1 · removal breaks the import", "c1 · removal breaks the import",
+                               "c1 · removal breaks the import", "c1 · removal breaks the import",
+                               "c1 · c10 · other candidate", "c1", "c1", "c1"]
