@@ -1,6 +1,7 @@
 {% extends "radar_base.html" %}
 {% block title %}Trends · {{ meta.name }}{% endblock %}
 {% block content %}
+{% include "radar_switch.html" %}
 <h1>Trends{% if w %} · {{ w.week }}{% endif %}</h1>
 {% if not w %}
 <p class="muted">No weekly trends yet.</p>

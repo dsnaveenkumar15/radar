@@ -1,6 +1,7 @@
 {% extends "radar_base.html" %}
 {% block title %}Digest {{ d.date }} · {{ meta.name }}{% endblock %}
 {% block content %}
+{% include "radar_switch.html" %}
 <h1>Digest {{ d.date }}</h1>
 {% include "radar_digest_feed.html" %}
 {% endblock %}

@@ -57,9 +57,13 @@ The Radar web pages, Ask Radar and RSS are M2b.
 ## Radar site
 
 The Radar host serves the published digests: `/` (latest), `/digests/<date>`, `/archive`, `/c/<date>/<cluster>`,
-`/sources` (source health, the public signal formula, what is validated), `/feed.xml` (every cluster of the
-last 14 digests, impact in the title, for feed readers; the nav's RSS link opens `/feed`, a page that explains the feed,
-copies its address and lists its current items) and `/ask`.
+`/sources` (source health, the public signal formula, what is validated, and the Subscribe box that explains the feed and
+copies its address), `/feed.xml` (every cluster of the last 14 digests, impact in the title, for feed readers) and `/ask`.
+
+The menu has four entries: **Digest** (with a Latest / Past digests / Trends switch: `/`, `/archive`, `/trends`),
+**Upgrade check** (`/upgrade`, with a Quick check / Scan my repo switch: `?mode=deep` is the upgrade agent), **Ask** and
+**Sources**. Old addresses redirect (301): `/agent` to `/upgrade?mode=deep`, `/feed` to `/sources#subscribe`. The search box
+on the home page opens `/ask?q=...`; a question typed there is asked at once, a pasted link only fills the box.
 
 - **My stack** and **since last visit** run in the browser (`localStorage`); nothing about a visitor reaches the server.
 - **Ask Radar** (`POST /api/ask`, 10 per minute per IP): "what broke in <package> [since <version>]" and

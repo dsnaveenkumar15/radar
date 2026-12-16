@@ -1,6 +1,7 @@
 {% extends "radar_base.html" %}
 {% block title %}Archive · {{ meta.name }}{% endblock %}
 {% block content %}
+{% include "radar_switch.html" %}
 <h1>Archive</h1>
 {% if rows %}
 <table>

@@ -7,6 +7,8 @@
   <p>{{ meta.lede }}</p>
   <p class="live">{% if dash.fresh.live %}&#9679; Live{% elif dash.fresh.days is not none %}Last digest {{ dash.fresh.days }} day{{ "s" if dash.fresh.days != 1 }} ago{% else %}Digest date unknown{% endif %}{% if dash.packages %} · {{ dash.packages | length }} packages tracked{% endif %} · digest {{ d.date }}</p>
 </section>
+{% include "radar_switch.html" %}
+<form class="home-ask" action="/ask" method="get" role="search"><label for="home-q">Ask Radar</label><input id="home-q" type="text" name="q" maxlength="300" placeholder="what broke in mcp since 2.0?" required><button type="submit">Ask</button></form>
 <div class="dash">
   <section class="cell cell-digest" aria-labelledby="h-digest">
     <h2 class="cell-h" id="h-digest"><svg class="ic" aria-hidden="true"><use href="/static/themes/radar/icons.svg#i-digest"/></svg>Today's digest · {{ d.date }}<a href="#digest">Full digest</a></h2>
@@ -26,9 +28,9 @@
   </section>
   {% endif %}
   <section class="cell cell-agent" aria-labelledby="h-agent">
-    <h2 class="cell-h" id="h-agent"><svg class="ic" aria-hidden="true"><use href="/static/themes/radar/icons.svg#i-agent"/></svg>Upgrade agent<a href="/agent">Open</a></h2>
+    <h2 class="cell-h" id="h-agent"><svg class="ic" aria-hidden="true"><use href="/static/themes/radar/icons.svg#i-agent"/></svg>Upgrade agent<a href="/upgrade?mode=deep">Open</a></h2>
     <p>Point it at a public repository. It finds the lines that break when you upgrade, checks each one against your code, and writes the fix.</p>
-    <p class="actions"><a class="btn" href="/agent">Run the agent</a><a class="btn btn-quiet" href="/upgrade">Check a dependency file</a></p>
+    <p class="actions"><a class="btn" href="/upgrade?mode=deep">Run the agent</a><a class="btn btn-quiet" href="/upgrade">Check a dependency file</a></p>
     {% if dash.runs %}<ul class="runs">{% for r in dash.runs %}<li><a href="/agent/runs/{{ r.id }}">{{ r.repo }}</a><span class="muted">${{ "%.4f" | format(r.cost) }}</span></li>{% endfor %}</ul>{% endif %}
   </section>
   {% if dash.activity %}

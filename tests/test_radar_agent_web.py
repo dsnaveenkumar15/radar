@@ -25,8 +25,8 @@ def client(tmp_path, monkeypatch):
 
 def test_page_renders_form_and_run_page_renders_the_map(client):
     from core.db import connect
-    r = client.get("/agent")
-    assert r.status_code == 200 and 'id="agent-form"' in r.text and "Upgrade agent" in r.text
+    r = client.get("/upgrade?mode=deep")
+    assert r.status_code == 200 and 'id="agent-form"' in r.text and "upgrade agent" in r.text
     conn = connect(client.app.state.settings.db_path)
     runs.ensure_schema(conn)
     rid = runs.create_run(conn, {"repo_url": "https://github.com/o/r"}, "repo", "x", 1.0)

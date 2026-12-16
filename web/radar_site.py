@@ -255,12 +255,10 @@ def feed(request: Request):
     return Response(feed_xml(request), media_type="application/rss+xml")
 
 
-@router.get("/feed", response_class=HTMLResponse)
-def feed_page(request: Request):
-    """The feed for people: what it is, its address to copy into a reader, and the items it carries now."""
-    from web.app import render
-    return render(request, "radar_feed.html", feed_url=f"{_feed_base(request)}/feed.xml", entries=feed_entries(request),
-                  days=RSS_DIGESTS)
+@router.get("/feed")
+def feed_page():
+    """The feed's page became the Subscribe box on Sources; the old address keeps working."""
+    return RedirectResponse("/sources#subscribe", status_code=301)
 
 
 @router.get("/upgrade.json")
@@ -268,18 +266,13 @@ def upgrade_json(request: Request):
     return JSONResponse(request.app.state.radar_data.upgrade(), headers={"Cache-Control": "public, max-age=300"})
 
 
-@router.get("/upgrade", response_class=HTMLResponse)
-def upgrade_page(request: Request):
-    from web.app import render
-    return render(request, "radar_upgrade.html")
-
-
 @router.get("/sources", response_class=HTMLResponse)
 def sources_page(request: Request):
     from web.app import render
     s = request.app.state.radar_data.sources()
     return render(request, "radar_sources.html", s=s, health=[h for h in s.get("sources", []) if isinstance(h, dict)],
-                  m=s.get("methodology") if isinstance(s.get("methodology"), dict) else {})
+                  m=s.get("methodology") if isinstance(s.get("methodology"), dict) else {},
+                  feed_url=f"{_feed_base(request)}/feed.xml", days=RSS_DIGESTS)
 
 
 MAX_REPORT_CHARS = 1000

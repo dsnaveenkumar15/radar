@@ -69,4 +69,9 @@
       render(out, data);
     }
   });
+
+  // A question typed into the search box on this site arrives filled in: ask it. A pasted link only fills the box.
+  var sameSite = false;
+  try { sameSite = new URL(document.referrer).origin === location.origin; } catch (e) { sameSite = false; }
+  if (sameSite && form.question.dataset.fromSite === "1" && form.question.value) form.requestSubmit();
 })();

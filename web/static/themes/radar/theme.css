@@ -117,7 +117,17 @@
 }
 .planet-radar input[type=file]::file-selector-button { border-radius: 2px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.06em; font-size: 12px; }
 
-/* Feed page */
+/* Switch under a menu entry that has views (Digest: Latest, Past digests, Trends; Upgrade check: Quick check, Scan my repo). */
+.switch { display: flex; flex-wrap: wrap; gap: 4px; margin: 24px 0 20px; padding: 3px; width: fit-content; max-width: 100%; border: 1px solid var(--rule-2); }
+h1 + .switch { margin-top: 4px; }
+.switch a { padding: 6px 14px; font-size: 14px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.switch a:hover { color: var(--ink); background: var(--surface-2); }
+.switch a[aria-current="page"] { color: var(--accent-ink); background: var(--accent); }
+.home-ask { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 20px; }
+.home-ask label { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.home-ask input { flex: 1 1 280px; min-width: 0; }
+
+/* Subscribe box (Sources) */
 .feed-box { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 20px 0 8px; }
 .feed-box input { flex: 1 1 320px; min-width: 0; }
 .feed-items td .muted { display: block; margin-top: 4px; font-size: 13px; }

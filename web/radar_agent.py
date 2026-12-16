@@ -6,12 +6,13 @@ import re
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from core.agent.stream import follow, response as stream_response
 from core.db import connect
 from radar.agent import inputs, runs
+from web.radar_nav import UPGRADE_MODES
 from web.radar_site import radar_only
 from web.security import client_ip, same_origin
 
@@ -39,13 +40,28 @@ def _ip_hash(request: Request, conn) -> str:
     return runs.STORE.visitor_hash(conn, client_ip(request, request.app.state.settings.trust_proxy))
 
 
-@router.get("/agent", response_class=HTMLResponse)
-def agent_page(request: Request, conn=Depends(_db)):
+@router.get("/agent")
+def agent_page():
+    """The agent's page became the deep mode of the Upgrade check; the old address keeps working."""
+    return RedirectResponse("/upgrade?mode=deep", status_code=301)
+
+
+@router.get("/upgrade", response_class=HTMLResponse)
+def upgrade_page(request: Request, mode: str = "quick"):
+    """One page for both ways to check an upgrade: paste a file (quick, in the browser) or scan a repo (the agent)."""
     from web.app import render
-    cfg = request.app.state.agent_config
-    available = cfg.enabled and runs.is_enabled(conn) and runs.day_spend(conn, time.time()) < cfg.daily_usd
-    showcases = [{**s, "input": json.loads(s["input"])} for s in runs.showcases(conn)]
-    return render(request, "radar_agent.html", showcases=showcases, available=available)
+    mode = mode if mode in UPGRADE_MODES else "quick"
+    if mode == "quick":
+        return render(request, "radar_upgrade.html", mode=mode)
+    conn = connect(request.app.state.settings.db_path)
+    try:
+        runs.ensure_schema(conn)
+        cfg = request.app.state.agent_config
+        available = cfg.enabled and runs.is_enabled(conn) and runs.day_spend(conn, time.time()) < cfg.daily_usd
+        showcases = [{**s, "input": json.loads(s["input"])} for s in runs.showcases(conn)]
+    finally:
+        conn.close()
+    return render(request, "radar_upgrade.html", mode=mode, showcases=showcases, available=available)
 
 
 @router.post("/api/agent/runs")

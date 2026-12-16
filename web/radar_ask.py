@@ -31,9 +31,9 @@ class AskRequest(BaseModel):
 
 
 @router.get("/ask", response_class=HTMLResponse)
-def ask_page(request: Request):
+def ask_page(request: Request, q: str = ""):
     from web.app import render   # local import: web.app includes this router
-    return render(request, "radar_ask.html")
+    return render(request, "radar_ask.html", q=q.strip()[:ask_engine.MAX_QUESTION])
 
 
 @router.post("/api/ask")

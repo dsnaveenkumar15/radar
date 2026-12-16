@@ -17,6 +17,7 @@ from web.gate import Busy, Gate
 from web.planets import PLANETS
 from web.published import RadarPackages, TrustIndex
 from web.ratelimit import RateLimiter
+from web.radar_nav import nav as radar_nav
 from web.security import apply_security_headers, planet_for_host
 
 HERE = Path(__file__).parent
@@ -197,6 +198,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.control_agents = []      # agents under the console's controls (core.control.agents.register)
     app.state.templates = Jinja2Templates(directory=str(HERE / "templates"))
     app.state.templates.env.filters["model_label"] = model_label
+    app.state.templates.env.globals["radar_nav"] = radar_nav
     app.state.templates.env.filters["date"] = lambda ts: (
         datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d") if ts else "")
     app.state.templates.env.filters["datetime"] = lambda ts: (

@@ -12,11 +12,11 @@ Last reviewed: 2026-10-09.
 |---|---|---|
 | Daily digest | `/`, `/digests/<date>`, `/archive`, `/c/<date>/<cluster>` | Releases, API changes and advisories of tracked AI libraries, clustered and ranked by code; a model writes short notes |
 | Sources | `/sources` | Source health, the public signal formula, what is validated |
-| Feed | `/feed.xml`, `/feed` | Every cluster of the last 14 digests for feed readers |
+| Feed | `/feed.xml`; Subscribe box on `/sources` (`/feed` redirects there) | Every cluster of the last 14 digests for feed readers |
 | Ask Radar | `/ask` | "What broke in X" and "CVEs in X" answered from data with no model; other questions search the archive and a local model answers, every sentence cited |
-| Upgrade report | `/upgrade` | A pasted dependency file is read in the browser and compared with Radar's API changes; nothing is sent |
+| Upgrade check, quick | `/upgrade` | A pasted dependency file is read in the browser and compared with Radar's API changes; nothing is sent |
 | Trends | `/trends` | Weekly counts per entity plus one validated model note |
-| Upgrade agent | `/agent` | Finds code in a public repository that breaks when the tracked libraries are upgraded (section 4) |
+| Upgrade check, scan my repo (the upgrade agent) | `/upgrade?mode=deep` (`/agent` redirects there) | Finds code in a public repository that breaks when the tracked libraries are upgraded (section 4) |
 
 The rule that runs through all of it: **models explain, code decides.** Impact, signal and every number come from
 code; a model sentence is kept only when it cites real items.
@@ -213,7 +213,7 @@ off. Runs that started before continue to their limits.
 
 1. Open `https://radar.naveenlabs.tech/admin` and log in.
 2. Push "Turn live runs off".
-3. Open `https://radar.naveenlabs.tech/agent`. Make sure that it shows "Live runs are paused".
+3. Open `https://radar.naveenlabs.tech/upgrade?mode=deep`. Make sure that it shows "Live runs are paused".
 
 To keep the agent off after a restart, also set `AGENT_ENABLED=0` in `/opt/radar/.env`. Then do this command:
 
