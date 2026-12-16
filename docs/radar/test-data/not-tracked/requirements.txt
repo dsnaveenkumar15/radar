@@ -1,0 +1,4 @@
+# None of these are tracked by Radar. Quick check should say so, not invent anything.
+flask==3.0.3
+requests==2.32.3
+pandas==2.2.2

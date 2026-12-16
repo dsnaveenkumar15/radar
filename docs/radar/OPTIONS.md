@@ -100,3 +100,7 @@ Old addresses still work: `/archive`, `/trends`, `/agent` (redirects to `/upgrad
 - That it tracks any library you like: it tracks 13 packages.
 - That "no findings" means safe to upgrade.
 - That the Quick check lets you pick a package and a version: it takes a dependency file.
+
+## Try it
+
+Sample dependency files and public repos to try both options are in `test-data/` next to this file (start with `test-data/README.md`).

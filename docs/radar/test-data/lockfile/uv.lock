@@ -1,0 +1,18 @@
+version = 1
+requires-python = ">=3.11"
+
+[[package]]
+name = "anthropic"
+version = "1.12.1"
+
+[[package]]
+name = "langchain"
+version = "0.3.30"
+
+[[package]]
+name = "mcp"
+version = "1.30.0"
+
+[[package]]
+name = "requests"
+version = "2.32.3"
