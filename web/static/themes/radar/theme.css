@@ -117,6 +117,12 @@
 }
 .planet-radar input[type=file]::file-selector-button { border-radius: 2px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.06em; font-size: 12px; }
 
+/* Agent run page: long plan text and code blocks stay inside their column. */
+.planet-radar .agent-cols > section, .planet-radar .agent-board, .planet-radar .agent-trace > li { min-width: 0; }
+.planet-radar .agent-trace { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.planet-radar .agent-trace pre { max-width: 100%; overflow-x: auto; }
+.planet-radar .trace-plan .chip { display: flex; height: auto; min-height: 22px; padding: 4px 8px; margin-top: 4px; white-space: normal; line-height: 1.4; text-align: left; }
+
 /* Switch under a menu entry that has views (Digest: Latest, Past digests, Trends; Upgrade check: Quick check, Scan my repo). */
 .switch { display: flex; flex-wrap: wrap; gap: 4px; margin: 24px 0 20px; padding: 3px; width: fit-content; max-width: 100%; border: 1px solid var(--rule-2); }
 h1 + .switch { margin-top: 4px; }
