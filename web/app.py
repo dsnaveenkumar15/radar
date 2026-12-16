@@ -17,7 +17,6 @@ from web.gate import Busy, Gate
 from web.planets import PLANETS
 from web.published import RadarPackages, TrustIndex
 from web.ratelimit import RateLimiter
-from web.radar_nav import nav as radar_nav
 from web.security import apply_security_headers, planet_for_host
 
 HERE = Path(__file__).parent
@@ -96,7 +95,8 @@ def _control(app: FastAPI, settings: Settings, run_store, prefix: str, label: st
 def _wire_radar(app: FastAPI, settings: Settings, homes: dict) -> None:
     from radar.config import load_entities, load_sources
     from radar.embed import OllamaEmbedder
-    from web import admin_radar, radar_ask, radar_site
+    from web import admin_radar, radar_ask, radar_nav, radar_site
+    app.state.templates.env.globals["radar_nav"] = radar_nav.nav
     app.state.radar_data = radar_site.RadarData(settings.data_root)
     app.state.trends_data = radar_site.TrendsData(settings.data_root)
     app.state.radar_sources = load_sources()
@@ -198,7 +198,6 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.control_agents = []      # agents under the console's controls (core.control.agents.register)
     app.state.templates = Jinja2Templates(directory=str(HERE / "templates"))
     app.state.templates.env.filters["model_label"] = model_label
-    app.state.templates.env.globals["radar_nav"] = radar_nav
     app.state.templates.env.filters["date"] = lambda ts: (
         datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d") if ts else "")
     app.state.templates.env.filters["datetime"] = lambda ts: (
