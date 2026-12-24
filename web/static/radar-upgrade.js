@@ -334,7 +334,7 @@
 
   if (file) file.addEventListener("change", function () {
     const chosen = file.files && file.files[0];
-    if (!chosen) return;
+    if (!chosen) { tooBig = false; return; }
     const reader = new FileReader();
     tooBig = chosen.size > MAX_CHARS;
     reader.onload = function () { area.value = String(reader.result || "").slice(0, MAX_CHARS); };

@@ -43,5 +43,5 @@ def make_context_factory(app, settings):
                           cfg.prices, budget, on_usage, day_guard)
         return Context(load_input=load_input, api_changes=data.api_changes(), upgrade=data.upgrade(),
                        roots=module_roots(app.state.radar_sources), gateway=gateway, emit=emit,
-                       max_candidates=cfg.max_candidates)
+                       max_candidates=cfg.max_candidates, trust_mcp_url=os.environ.get("TRUST_MCP_URL", ""))
     return make

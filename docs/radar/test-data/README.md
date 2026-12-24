@@ -1,12 +1,17 @@
 # Radar test data
 
-Sample inputs for the two Upgrade check options. Open https://radar.naveenlabs.tech/upgrade.
+Sample inputs for Upgrade check and Ask. Every one is also a **Try a sample** button on the page itself, so a demo does not
+need this file: one click fills the form and says what to expect; you press the button. The dependency files live in
+[`radar/samples/`](../../../radar/samples/) (the app serves them from there, so there is one copy); the buttons are in
+`web/radar_samples.py`.
+
+(Built 2026-12-24, not deployed yet. Until then the live site has no sample buttons.)
 
 Results below are what the live site showed on 2026-12-16. Radar's data grows with every new release, so the counts will drift. The shape stays the same.
 
 ## 1. Quick check (a file, read in your browser, no model, free)
 
-Choose a file (or paste its text) and press "Check my stack".
+Click a sample (or choose a file, or paste its text) and press "Check my stack". Paths are under `radar/samples/`.
 
 | File | What to expect |
 |---|---|
@@ -27,6 +32,17 @@ Those two show the honest limits: Radar says what it does not cover.
 
 Limits: $0.05 per run, 3 runs a day per visitor. Paste a repo URL on the "Scan my repo" tab.
 
+The best repos for a demo are our own three small apps, because their result was recorded. A new run can differ: Radar's
+data grows and a model decides.
+
+| Repo | Recorded result |
+|---|---|
+| https://github.com/dsnaveenkumar15/upgrade-demo-chat-backend | 1 breaking line confirmed |
+| https://github.com/dsnaveenkumar15/upgrade-demo-tool-agent | 3 breaking lines confirmed |
+| https://github.com/dsnaveenkumar15/upgrade-demo-rag-service | 4 breaking lines confirmed |
+
+A live scan can take a few minutes. "Recorded runs" on the same page plays back finished runs at no cost.
+
 These public repos were checked on 2026-12-16 for their dependency files only. I did not run a scan on them, so the outcome is not recorded here.
 
 | Repo | Why it is a good test | What it contains |
@@ -38,4 +54,15 @@ These public repos were checked on 2026-12-16 for their dependency files only. I
 
 Skip big repos such as anthropics/anthropic-quickstarts (over 1,000 files, 34 dependency files). The scan reads at most 8 candidates and may say the repo is too large.
 
-Your own demo apps are in `demos/upgrade-agent/` of the Radar repo (chat-backend pins `openai==3.15.0`, rag-service pins `langchain==0.3.30` and `mcp==1.30.0`). A scan takes a whole repo, so a sub-folder cannot be scanned alone. To use them, copy one folder into its own public repo.
+The source of the three demo apps is in `demos/upgrade-agent/`. A scan takes a whole repo, which is why each one also has its own public repo.
+
+## 3. Ask
+
+| Sample | Question | What to look at |
+|---|---|---|
+| Breaking changes | What broke in CrewAI since 1.15.40? | Answered from data, no model |
+| Security advisories | Any CVEs for LangGraph? | Answered from data, no model; each advisory is linked |
+| Search the archive | Can I cap how much money an OpenAI agent session may spend? | A model answers from the archive; every sentence has a source |
+| Should refuse | What is the price per million tokens of Amazon Nova Premier? | "Not in the Radar archive." in the last evaluation, instead of a guess |
+
+The questions come from the evaluation set (`evals/ask/golden.jsonl`).

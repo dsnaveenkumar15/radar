@@ -9,6 +9,7 @@
 </section>
 {% include "radar_switch.html" %}
 <form class="home-ask" action="/ask" method="get" role="search"><label for="home-q">Ask Radar</label><input id="home-q" type="text" name="q" maxlength="300" placeholder="what broke in mcp since 2.0?" required><button type="submit">Ask</button></form>
+{% include "radar_samples.html" %}
 <div class="dash">
   <section class="cell cell-digest" aria-labelledby="h-digest">
     <h2 class="cell-h" id="h-digest"><svg class="ic" aria-hidden="true"><use href="/static/themes/radar/icons.svg#i-digest"/></svg>Today's digest · {{ d.date }}<a href="#digest">Full digest</a></h2>
@@ -54,4 +55,5 @@
 </div>
 <h2 class="section-title" id="digest">Latest digest, {{ d.date }}</h2>
 {% include "radar_digest_feed.html" %}
+<script src="/static/radar-samples.js"></script>
 {% endblock %}

@@ -9,6 +9,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
+from core.agent import tracing
 from core.db import connect, tx
 
 SCHEMA = """
@@ -30,6 +31,8 @@ MESSAGES = {
     "daily": "You have used your {n} live runs for today.",
     "busy": "The agent is busy. Try again in a minute, or watch a recorded run.",
 }
+MAX_RESUMES, RESUME_SECONDS = 2, 3600
+CONTINUED = "The server restarted during this run. It continues from its last finished step."
 RESTARTED = "The server restarted during this run, so it was stopped. Please run it again."
 
 
@@ -136,9 +139,9 @@ class RunStore:
         return [dict(r) for r in conn.execute(f"SELECT id, created_at, mode, status, cost_usd, tokens FROM {self.p}_runs "
                                               f"ORDER BY created_at DESC LIMIT ?", (limit,))]
 
-    def showcases(self, conn) -> list[dict]:
+    def showcases(self, conn, status: str = "done") -> list[dict]:
         return [dict(r) for r in conn.execute(f"SELECT id, input, cost_usd, tokens, created_at FROM {self.p}_runs "
-                                              f"WHERE showcase=1 AND status='done' ORDER BY created_at DESC LIMIT 3")]
+                                              f"WHERE showcase=1 AND status=? ORDER BY created_at DESC LIMIT 3", (status,))]
 
     def expire(self, conn, now: float) -> None:
         cutoff = now - self.keep_days * 86400
@@ -149,14 +152,30 @@ class RunStore:
     def expire_waiting(self, conn, now: float, seconds: float) -> None:
         for r in conn.execute(f"SELECT id FROM {self.p}_runs WHERE status='waiting' AND COALESCE(finished_at, created_at)<?",
                               (now - seconds,)).fetchall():
-            self.add_event(conn, r["id"], "error", {"text": "The questions were not answered within 30 minutes, so this run ended."}, now)
+            self.add_event(conn, r["id"], "error", {"text": "No answer came within 30 minutes, so this run ended."}, now)
             conn.execute(f"UPDATE {self.p}_runs SET status='expired', finished_at=? WHERE id=? AND status='waiting'", (now, r["id"]))
 
-    def interrupt_running(self, conn, now: float) -> None:
-        for r in conn.execute(f"SELECT id FROM {self.p}_runs WHERE status IN ({self._in(RUNNING)})").fetchall():
+    def interrupt_running(self, conn, now: float, keep=()) -> None:
+        """End every queued or running run, except the ones in `keep` (they continue)."""
+        cut = f"status IN ({self._in(RUNNING)}) AND id NOT IN ({','.join('?' for _ in keep)})"
+        for r in conn.execute(f"SELECT id FROM {self.p}_runs WHERE {cut}", (*keep,)).fetchall():
             self.add_event(conn, r["id"], "error", {"text": RESTARTED}, now)
-        conn.execute(f"UPDATE {self.p}_runs SET status=?, error='the server restarted during the run', finished_at=? "
-                     f"WHERE status IN ({self._in(RUNNING)})", (self.interrupted, now))
+        conn.execute(f"UPDATE {self.p}_runs SET status=?, error='the server restarted during the run', finished_at=? WHERE {cut}",
+                     (self.interrupted, now, *keep))
+
+    def resumable(self, conn, now: float) -> list[str]:
+        """The runs a restart cut off that may continue: at most an hour old and not continued twice before (counted from
+        their `resumed` events), so a run that crashes the server cannot do it for ever. Only for an app that saves its steps."""
+        return [r["id"] for r in conn.execute(
+            f"SELECT id FROM {self.p}_runs r WHERE status IN ({self._in(RUNNING)}) AND created_at>=? AND "
+            f"(SELECT count(*) FROM {self.p}_events e WHERE e.run_id=r.id AND e.type='resumed')<? ORDER BY created_at",
+            (now - RESUME_SECONDS, MAX_RESUMES)).fetchall()]
+
+    def resume(self, conn, run_id: str, now: float) -> None:
+        """Back in the queue after a restart; the caller starts it again."""
+        with tx(conn):
+            self.add_event(conn, run_id, "resumed", {"text": CONTINUED}, now)
+            conn.execute(f"UPDATE {self.p}_runs SET status='queued' WHERE id=?", (run_id,))
 
     def set_enabled(self, conn, enabled: bool) -> None:
         conn.execute(f"INSERT INTO {self.p}_settings(key, value) VALUES ('enabled', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -181,6 +200,11 @@ class RunStore:
         marks = ",".join("?" for _ in models)
         return conn.execute(f"SELECT count(*) FROM {self.p}_events WHERE type='usage' AND at>=? "
                             f"AND json_extract(payload, '$.model') IN ({marks})", (midnight(now), *models)).fetchone()[0]
+
+    def accepting(self, conn, cfg, now: float) -> bool:
+        """Whether the agent is on: not switched off, not stopped by the owner, not paused by the weekly brake."""
+        cfg, paused = self._controlled(conn, cfg, now)
+        return not paused and cfg.enabled and self.is_enabled(conn)
 
     def check_limits(self, conn, cfg, ip_hash: str, now: float, paused: str | None = None, controlled: bool = False) -> None:
         m = self.messages
@@ -227,7 +251,11 @@ class Runner:
             try:
                 s.set_running(conn, run_id)
                 emit = lambda type, payload: s.add_event(conn, run_id, type, payload, time.time())  # noqa: E731
-                status, result = self.work(conn, run_id, emit)
+                before = s.get_run(conn, run_id) or {"mode": "", "cost_usd": 0.0}
+                with tracing.run(s.p, before["mode"], run_id) as span:
+                    status, result = self.work(conn, run_id, emit)
+                    after = s.get_run(conn, run_id) or before
+                    span.set(status=status, cost=after["cost_usd"] - before["cost_usd"])      # a resumed run is a new trace
                 s.finish(conn, run_id, status, result, None, time.time())
             finally:
                 with self.cond:

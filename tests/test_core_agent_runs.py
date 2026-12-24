@@ -113,3 +113,47 @@ def test_the_salt_survives_a_reconnect(tmp_path):
     c.close()
     c2 = connect(path)
     assert s.visitor_hash(c2, "198.51.100.1") == one
+
+
+def test_only_young_runs_that_were_not_continued_twice_are_resumable(conn):
+    s = RunStore("architect", 7)
+    s.ensure_schema(conn)
+    fresh, old, twice, over = (s.create_run(conn, {}, "new", "ip", at) for at in (NOW - 60, NOW - 3601, NOW - 50, NOW - 40))
+    s.set_running(conn, fresh)
+    for _ in range(2):
+        s.resume(conn, twice, NOW)
+    s.finish(conn, over, "passed", {}, None, NOW)
+    assert s.resumable(conn, NOW) == [fresh]
+    s.resume(conn, fresh, NOW)
+    assert s.status_of(conn, fresh) == "queued" and s.events(conn, fresh)[-1]["type"] == "resumed"
+    s.interrupt_running(conn, NOW, keep=[fresh])
+    assert [s.status_of(conn, r) for r in (fresh, old, twice, over)] == ["queued", "failed", "failed", "passed"]
+
+
+def test_accepting_follows_the_config_the_switch_and_the_owners_stop(conn):
+    s = RunStore("architect", 7)
+    s.ensure_schema(conn)
+    on = AgentConfig(enabled=True)
+    assert s.accepting(conn, on, NOW) and not s.accepting(conn, AgentConfig(enabled=False), NOW)
+    s.control = lambda c, cfg, now: (cfg, "Paused by the owner.")
+    assert not s.accepting(conn, on, NOW)
+    s.control = None
+    s.set_enabled(conn, False)
+    assert not s.accepting(conn, on, NOW)
+
+
+def test_waiting_runs_say_that_no_answer_came(conn):
+    s = RunStore("architect", 7)
+    s.ensure_schema(conn)
+    rid = s.create_run(conn, {}, "new", "ip", NOW - 3600)
+    s.finish(conn, rid, "waiting", {}, None, NOW - 3600)
+    s.expire_waiting(conn, NOW, 1800)
+    assert s.events(conn, rid)[-1]["payload"]["text"] == "No answer came within 30 minutes, so this run ended."
+
+
+def test_showcases_are_listed_by_the_status_that_means_success(conn):
+    s = RunStore("architect", 7)
+    s.ensure_schema(conn)
+    rid = s.create_run(conn, {}, "new", "ip", NOW, showcase=True)
+    s.finish(conn, rid, "passed", {}, None, NOW)
+    assert s.showcases(conn) == [] and [r["id"] for r in s.showcases(conn, "passed")] == [rid]

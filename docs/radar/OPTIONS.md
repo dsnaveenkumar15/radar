@@ -84,6 +84,13 @@ Old addresses still work: `/archive`, `/trends`, `/agent` (redirects to `/upgrad
 - **Subscribe:** `/feed.xml` for any RSS reader. It carries the last digests, newest first; each title starts with its
   impact (breaking, notable, minor) so the reader can filter.
 
+## Use Radar from an AI tool (MCP), not deployed yet
+
+- With `MCP_ENABLED=1` the Sources page shows the address (`/mcp`) and the four read-only tools: `packages`, `api_changes`,
+  `migration_notes`, `advisories`. No login, no model, nothing stored.
+- The upgrade agent uses the same tools over MCP, inside the app. Its trace marks each such call "called over MCP" and,
+  when `TRUST_MCP_URL` is set, shows "Tool list checked by Trust: N findings".
+
 ## Answers I can give safely
 
 - "Does Radar run my code?" No. It reads API changes between releases and matches your usage statically.
@@ -103,4 +110,5 @@ Old addresses still work: `/archive`, `/trends`, `/agent` (redirects to `/upgrad
 
 ## Try it
 
-Sample dependency files and public repos to try both options are in `test-data/` next to this file (start with `test-data/README.md`).
+Upgrade check, Ask and the home page's search box each have a **Try a sample** row: one click fills the form and says what to
+expect. What each sample shows: `test-data/README.md` next to this file. (Built 2026-12-24, not deployed yet.)

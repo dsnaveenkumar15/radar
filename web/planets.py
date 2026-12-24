@@ -5,7 +5,7 @@ PLANETS = {
         "lede": "Paste the tool list of an MCP server. Trust reads every description and shows hidden instructions, "
                 "shell access and credential reads, with the exact text that triggered each one.",
         "action": ("Check a server", "/check"), "second": ("How grades work", "/methodology"),
-        "theme": {"default": "dark", "css": "/static/themes/trust/theme.css?v=11", "mark": "/static/themes/trust/mark.svg",
+        "theme": {"default": "dark", "css": "/static/themes/trust/theme.css?v=13", "mark": "/static/themes/trust/mark.svg",
                   "preload": ["/static/themes/trust/fonts/ibm-plex-sans-latin.woff2"]},
         "steps": [("Paste the tool list", "Copy the JSON your server returns for tools/list."),
                   ("Every description is read", "Rules look for hidden instructions, tool shadowing, invisible "
@@ -19,7 +19,7 @@ PLANETS = {
         "lede": "Radar follows the releases of the libraries AI apps are built on and tells you which breaking "
                 "changes, deprecations and advisories sit between your versions and the latest.",
         "action": ("Check my dependencies", "/upgrade"), "second": ("Ask about a change", "/ask"),
-        "theme": {"default": "dark", "css": "/static/themes/radar/theme.css?v=8", "mark": "/static/themes/radar/mark.svg",
+        "theme": {"default": "dark", "css": "/static/themes/radar/theme.css?v=9", "mark": "/static/themes/radar/mark.svg",
                   "preload": ["/static/themes/radar/fonts/jetbrains-mono-latin.woff2"]},
         "steps": [("Paste your dependency file", "requirements.txt, package.json or a lock file. It is read in your "
                                                  "browser."),
@@ -33,13 +33,13 @@ PLANETS = {
         "headline": "Start your AI agent from a checked, priced design.",
         "lede": "Reference architectures for AI agents. Each one passes a linter, comes with a monthly cost "
                 "estimate and is updated when the tools it relies on change.",
-        "action": ("Find one for my case", "/finder"), "second": ("Draft a custom one", "/custom"),
-        "theme": {"default": "light", "css": "/static/themes/blueprints/theme.css?v=10", "mark": "/static/themes/blueprints/mark.svg",
+        "action": ("Find one for my case", "/finder"), "second": ("Design one for me", "/architect"),
+        "theme": {"default": "light", "css": "/static/themes/blueprints/theme.css?v=11", "mark": "/static/themes/blueprints/mark.svg",
                   "preload": ["/static/themes/blueprints/fonts/manrope-latin.woff2"]},
         "steps": [("Describe your case", "Answer a few questions about the task, its risk and its volume."),
                   ("Get matching blueprints", "Each shows its topology, required controls, failure modes and cost "
                                               "per month."),
-                  ("Compare or customise", "Put two side by side, or draft your own and check it with the same "
-                                           "linter.")],
+                  ("Compare or design", "Put two side by side, or describe your own system and have it designed, "
+                                        "priced and checked.")],
     },
 }

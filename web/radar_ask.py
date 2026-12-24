@@ -8,6 +8,7 @@ from core.control.spend import CappedBackend
 from core.openrouter import OpenRouterBackend
 from radar import ask as ask_engine
 from radar import store as radar_store
+from web import radar_samples
 from web.radar_site import radar_db, radar_only
 from web.ratelimit import enforce
 from web.security import client_ip
@@ -33,7 +34,7 @@ class AskRequest(BaseModel):
 @router.get("/ask", response_class=HTMLResponse)
 def ask_page(request: Request, q: str = ""):
     from web.app import render   # local import: web.app includes this router
-    return render(request, "radar_ask.html", q=q.strip()[:ask_engine.MAX_QUESTION])
+    return render(request, "radar_ask.html", q=q.strip()[:ask_engine.MAX_QUESTION], samples=radar_samples.ASK)
 
 
 @router.post("/api/ask")

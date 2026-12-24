@@ -10,8 +10,10 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from core.agent import tracing
 from core.db import connect
 from core.ollama import OllamaBackend
+from web import mcp
 from web.config import Settings
 from web.gate import Busy, Gate
 from web.planets import PLANETS
@@ -36,7 +38,7 @@ def render(request: Request, template: str, **ctx):
 def _wire_trust(app: FastAPI, settings: Settings, homes: dict) -> None:
     from web import trust_byok, trust_check, trust_site
     app.state.trust_data = trust_site.TrustData(settings.data_root)
-    app.state.check_limiter = RateLimiter(per_minute=10, burst=5)
+    app.state.check_limiter = RateLimiter(per_minute=20, burst=10)      # a check with findings asks twice: rules, then words
     app.state.byok_limiter = RateLimiter(per_minute=20, burst=10)
     homes["trust"] = trust_site.directory
     app.include_router(trust_site.router)
@@ -145,15 +147,15 @@ def _wire_architect(app: FastAPI, settings: Settings) -> None:
     app.state.architect_runner = Runner(settings.db_path, app.state.architect_config, arch_runs.STORE, work, arch_runs.error_text)
     app.include_router(blueprints_architect.router)
     _control(app, settings, arch_runs.STORE, "architect", "Architect", "architect_config", "architect_runner")
-    try:                                                 # a restart ends runs that were in flight; old runs expire
+    try:                                                 # runs a restart cut off continue from their last step; old runs expire
         conn = connect(settings.db_path)
         try:
             arch_runs.STORE.ensure_schema(conn)
-            arch_runs.STORE.interrupt_running(conn, time.time())
-            arch_runs.STORE.expire(conn, time.time())
-            arch_runs.STORE.expire_waiting(conn, time.time(), arch_runs.WAIT_SECONDS)
+            unfinished = arch_runs.recover(conn, app.state.architect_config, time.time())
         finally:
             conn.close()
+        for run_id in unfinished:
+            app.state.architect_runner.start(run_id)
     except sqlite3.Error:
         pass
 
@@ -166,7 +168,6 @@ def _wire_blueprints(app: FastAPI, settings: Settings, homes: dict) -> None:
     app.state.lint_limiter = RateLimiter(per_minute=30, burst=10)
     app.state.finder_limiter = RateLimiter(per_minute=20, burst=10)
     app.state.prefill_limiter = RateLimiter(per_minute=10, burst=5)
-    app.state.custom_limiter = RateLimiter(per_minute=10, burst=5)
     homes["blueprints"] = blueprints_site.home
     app.include_router(blueprints_site.router)
     app.include_router(blueprints_api.router)
@@ -191,7 +192,7 @@ WIRING = {"trust": _wire_trust, "radar": _wire_radar, "blueprints": _wire_bluepr
 def create_app(settings: Settings) -> FastAPI:
     enabled = settings.enabled_planets
     hosts = {planet: host for planet, host in settings.hosts.items() if planet in enabled}
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=mcp.lifespan if settings.mcp_enabled else None)
     app.state.settings = settings
     app.state.admin_limiter = RateLimiter(per_minute=30, burst=30)
     app.state.admin_sections = {}      # planet -> provider(conn, now) -> dict, in wiring order
@@ -221,8 +222,8 @@ def create_app(settings: Settings) -> FastAPI:
         else:
             request.state.planet = planet
             response = await call_next(request)
-        # Only Trust's BYOK deep audit and Blueprints' custom page talk to the Claude API, from the visitor's browser.
-        browser_claude = planet == "trust" or (planet == "blueprints" and request.url.path == "/custom")
+        # Only Trust's BYOK deep audit talks to the Claude API, from the visitor's browser.
+        browser_claude = planet == "trust"
         apply_security_headers(response, "'self' https://api.anthropic.com" if browser_claude else "'self'")
         return response
 
@@ -258,6 +259,8 @@ def create_app(settings: Settings) -> FastAPI:
 
     for planet in enabled:
         WIRING[planet](app, settings, homes)
+    if settings.mcp_enabled:
+        mcp.wire(app, settings)
     from web.admin import router as admin_router
     app.include_router(admin_router)
     from web.control import router as control_router
@@ -268,4 +271,6 @@ def create_app(settings: Settings) -> FastAPI:
 
 def build() -> FastAPI:
     """uvicorn entry point: `uvicorn web.app:build --factory`."""
-    return create_app(Settings.from_env())
+    settings = Settings.from_env()
+    tracing.setup("-".join(settings.enabled_planets))
+    return create_app(settings)

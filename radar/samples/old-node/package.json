@@ -1,0 +1,11 @@
+{
+  "name": "old-node-example",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@anthropic-ai/sdk": "0.132.1",
+    "@modelcontextprotocol/sdk": "1.29.0",
+    "openai": "7.14.0",
+    "express": "4.19.2"
+  }
+}

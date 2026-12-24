@@ -1,0 +1,4 @@
+<div class="samples" data-clears="{{ clears | default('') }}">
+  <p class="samples-row" role="group" aria-label="Samples"><span>Try a sample:</span>{% for s in samples %}<button type="button" aria-pressed="false" data-fill='{{ s.fill | tojson }}' data-expect="{{ s.expect }}">{{ s.label }}</button>{% endfor %}</p>
+  <p class="samples-note" role="status"></p>
+</div>

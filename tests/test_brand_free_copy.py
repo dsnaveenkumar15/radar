@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from tests.webutil import make_settings
 from web.app import create_app, model_label
 
-PAGES = {"trust": ["/", "/check", "/methodology"], "blueprints": ["/", "/custom", "/compare"],
+PAGES = {"trust": ["/", "/check", "/methodology"], "blueprints": ["/", "/architect", "/compare"],
          "radar": ["/", "/ask", "/upgrade"]}
 BRANDS = re.compile(r"claude|anthropic|opus|sonnet|haiku|openai|zerodha|binance", re.I)
 

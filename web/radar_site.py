@@ -1,6 +1,7 @@
 """Radar planet pages. Data comes only from the current verified 'radar/digests' release."""
 import hashlib
 import json
+import os
 import re
 import time
 from datetime import datetime, timezone
@@ -155,7 +156,7 @@ def _digest_response(request: Request, digest: dict, latest: bool):
 
 
 def home(request: Request):
-    from web import radar_dashboard
+    from web import radar_dashboard, radar_samples
     from web.app import render
     data = request.app.state.radar_data
     latest = data.latest()
@@ -167,7 +168,7 @@ def home(request: Request):
             "fresh": radar_dashboard.freshness(context["d"].get("date", ""), time.time()), "sweep": radar_dashboard.sweep(rows),
             "activity": radar_dashboard.activity(data.index()),
             "runs": radar_dashboard.recorded_runs(request.app.state.settings.db_path)}
-    return render(request, "radar_home.html", dash=dash, **context)
+    return render(request, "radar_home.html", dash=dash, samples=radar_samples.HOME, **context)
 
 
 @router.get("/digests/{date}", response_class=HTMLResponse)
@@ -266,13 +267,25 @@ def upgrade_json(request: Request):
     return JSONResponse(request.app.state.radar_data.upgrade(), headers={"Cache-Control": "public, max-age=300"})
 
 
+MCP_TOOLS = (("packages", "the packages Radar tracks and the latest version of each"),
+             ("api_changes", "breaking changes and deprecations since your version"),
+             ("migration_notes", "before and after code examples"),
+             ("advisories", "known security advisories and the versions that fix them"))
+
+
+def _mcp_url(request: Request) -> str:
+    """The address of Radar's MCP server, or "" when it is not switched on (the /mcp route reads the same variable)."""
+    return f"{_feed_base(request)}/mcp" if os.environ.get("MCP_ENABLED") == "1" else ""
+
+
 @router.get("/sources", response_class=HTMLResponse)
 def sources_page(request: Request):
     from web.app import render
     s = request.app.state.radar_data.sources()
     return render(request, "radar_sources.html", s=s, health=[h for h in s.get("sources", []) if isinstance(h, dict)],
                   m=s.get("methodology") if isinstance(s.get("methodology"), dict) else {},
-                  feed_url=f"{_feed_base(request)}/feed.xml", days=RSS_DIGESTS)
+                  feed_url=f"{_feed_base(request)}/feed.xml", days=RSS_DIGESTS,
+                  mcp_url=_mcp_url(request), mcp_tools=MCP_TOOLS)
 
 
 MAX_REPORT_CHARS = 1000

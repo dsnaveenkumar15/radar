@@ -10,6 +10,7 @@ services:
       - PLANETS=radar
       - TRUST_PROXY=1
       - OLLAMA_URL=http://ollama:11434
+      - LANGGRAPH_STRICT_MSGPACK=true
     volumes:
       - data:/data
     restart: unless-stopped

@@ -72,7 +72,9 @@
       c.querySelector(".card-status").textContent = p.status + (p.reason ? " · " + p.reason : "");
     } else if (e.type === "tool") {
       const li = el("li", "trace-tool"), d = el("details");
-      d.appendChild(el("summary", null, `${p.candidate} → ${p.name}(${JSON.stringify(p.args)})`));
+      const line = el("summary", null, `${p.candidate} → ${p.name}(${JSON.stringify(p.args)})`);
+      if (p.via === "mcp") line.append(" ", el("span", "chip", "called over MCP"));
+      d.appendChild(line);
       d.appendChild(el("pre", null, p.result));
       li.appendChild(d);
       trace.appendChild(li);

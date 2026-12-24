@@ -27,6 +27,7 @@ detail.
 | 2026-11-12 | Engineering explainer deck (`docs/radar/explainer.html`): 18 slides in Radar's own look, with 3D views of the system, digest pipeline, agent graph and untrusted input (read, never run), a radar scope of the tracked packages, a 3D timeline of all 157 tracked version steps, and a recorded agent run; every number checked against the code and live data |
 | 2026-12-16 | Advisory matching fix: stored advisories now keep the package name on each affected entry and the whole listed-version list (cut lists are marked `versions_truncated`); old rows heal on the next refresh. Deployed 2026-12-16 (92d8239) and healed by one manual advisories + aux run. Before, other packages' data in the same advisory leaked in (langchain 1.7.0 showed one false "affected" and 22 "unknown"; the old versions listed as affected through a different package's fix list). Checked against live OSV data for langchain, llama-index-core, langgraph, mcp and the MCP TypeScript SDK. |
 | 2026-12-16 | Explainer deck: a "Try it" slide (slide 3) with the sample files and repos, and what each shows; deck is now 22 slides. |
+| 2026-12-24 | Built, **not deployed yet**: Radar's MCP server (`packages`, `api_changes`, `migration_notes`, `advisories`); the upgrade agent uses it as an MCP client in memory and can have Trust check the tool list first; the offline agent evaluation is unchanged (precision 1.0, recall 0.833, 8 cases). Sample buttons on Upgrade check, Ask and the home page; sample files moved to `radar/samples/` |
 
 ## Open items
 

@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from core.agent.stream import follow, response as stream_response
 from core.db import connect
 from radar.agent import inputs, runs
+from web import radar_samples
 from web.radar_nav import UPGRADE_MODES
 from web.radar_site import radar_only
 from web.security import client_ip, same_origin
@@ -52,7 +53,7 @@ def upgrade_page(request: Request, mode: str = "quick"):
     from web.app import render
     mode = mode if mode in UPGRADE_MODES else "quick"
     if mode == "quick":
-        return render(request, "radar_upgrade.html", mode=mode)
+        return render(request, "radar_upgrade.html", mode=mode, samples=radar_samples.QUICK)
     conn = connect(request.app.state.settings.db_path)
     try:
         runs.ensure_schema(conn)
@@ -61,7 +62,8 @@ def upgrade_page(request: Request, mode: str = "quick"):
         showcases = [{**s, "input": json.loads(s["input"])} for s in runs.showcases(conn)]
     finally:
         conn.close()
-    return render(request, "radar_upgrade.html", mode=mode, showcases=showcases, available=available)
+    return render(request, "radar_upgrade.html", mode=mode, showcases=showcases, available=available,
+                  samples=radar_samples.DEEP)
 
 
 @router.post("/api/agent/runs")

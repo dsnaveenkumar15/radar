@@ -25,6 +25,7 @@ class Settings:
     ask_model: str = ""                     # Ask on OpenRouter when set together with the key; else Ollama
     ask_daily_usd: float = 0.02             # Ask stops for the day when the app's hosted spend reaches this
     openrouter_key: str = ""
+    mcp_enabled: bool = False               # serve this app's read-only MCP tools at /mcp (web/mcp.py)
     planets: tuple | None = None            # which planets this deployment serves; default: the planets whose files are present
 
     @staticmethod
@@ -67,6 +68,7 @@ class Settings:
             ask_model=env.get("ASK_MODEL", ""),
             ask_daily_usd=float(env.get("ASK_DAILY_USD") or 0.02),
             openrouter_key=env.get("OPENROUTER_API_KEY", ""),
+            mcp_enabled=env.get("MCP_ENABLED", "0") == "1",
             planets=_planets(env.get("PLANETS", "")),
         )
 

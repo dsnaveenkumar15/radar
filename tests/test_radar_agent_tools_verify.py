@@ -1,4 +1,6 @@
 # tests/test_radar_agent_tools_verify.py
+from types import SimpleNamespace
+
 from radar.agent.tools import TOOLS, Toolbox
 from radar.agent.verify import verify
 
@@ -8,11 +10,12 @@ CANDS = [{"id": "c1", "change": {"package": "pypi:x", "symbol": "x.old", "kind":
 
 
 def test_toolbox_reads_lines_with_numbers_and_refuses_unknown_paths():
-    box = Toolbox(FILES, [CANDS[0]["usage"]], CANDS, {"pypi:x": [{"text": "use x.new"}]})
+    radar = SimpleNamespace(schemas=[{"type": "function"}], names={"radar_api_changes"}, call=lambda name, args: f"over MCP: {name}")
+    box = Toolbox(FILES, [CANDS[0]["usage"]], radar)
     assert box.run("ReadLines", {"path": "app/main.py", "start": 2, "end": 3}) == "2: t = x.old()\n3: print(t)"
     assert "not in the snapshot" in box.run("ReadLines", {"path": "../etc/passwd", "start": 1, "end": 2})
-    assert "x.old" in box.run("FindUsages", {"symbol": "x.old"}) and "removed" in box.run("GetChange", {"candidate_id": "c1"})
-    assert "x.new" in box.run("GetMigrationNote", {"package": "pypi:x"})
+    assert "x.old" in box.run("FindUsages", {"symbol": "x.old"})
+    assert box.run("radar_api_changes", {}) == "over MCP: radar_api_changes" and box.tools == [*TOOLS, *radar.schemas]
     assert "unknown tool" in box.run("Nope", {}) and {t.__name__ for t in TOOLS} >= {"ReadLines", "SubmitVerdict"}
 
 

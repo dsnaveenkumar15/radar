@@ -4,6 +4,8 @@ import threading
 import time
 from dataclasses import dataclass, field
 
+from core.agent import tracing
+from core.agent.breaker import SHARED, is_outage
 
 # USD per million tokens charged when the provider reports no cost and the model has no listed price:
 # overcounting keeps the daily cap from failing open.
@@ -60,9 +62,10 @@ def chat_factory(config):
 
 
 class Gateway:
-    def __init__(self, models_by_role, factory, prices, budget: Budget, on_usage, day_guard):
+    def __init__(self, models_by_role, factory, prices, budget: Budget, on_usage, day_guard, breaker=SHARED):
         self.models_by_role, self.factory, self.prices = models_by_role, factory, prices
         self.budget, self.on_usage, self.day_guard = budget, on_usage, day_guard
+        self.breaker = breaker                  # None: never skip a model (the benchmark measures each one alone)
         self.failures = 0                       # calls where every model failed (bad key, no credit, provider down)
 
     def _cost(self, model: str, msg) -> tuple[float, int]:
@@ -77,20 +80,31 @@ class Gateway:
     def invoke(self, messages: list, tools: list | None = None, role: str = "fast"):
         self.budget.check()
         self.day_guard()
-        last_error = None
-        for name in self.models_by_role.get(role) or []:
-            model = self.factory(name)
-            try:
-                msg = (model.bind_tools(tools) if tools else model).invoke(messages)
-            except BudgetExceeded:
-                raise
-            except Exception as exc:                 # provider down, rate limited, malformed response: try the backup
-                last_error = exc
+        last_error = "circuit open"
+        for i, name in enumerate(self.models_by_role.get(role) or []):
+            state = self.breaker.state(name) if self.breaker else None
+            if self.breaker and not self.breaker.allow(name):
                 continue
-            usd, tokens = self._cost(name, msg)
+            model = self.factory(name)
+            with tracing.chat(name, backup=i > 0, breaker=state) as span:
+                try:
+                    msg = (model.bind_tools(tools) if tools else model).invoke(messages)
+                except BudgetExceeded:
+                    raise
+                except Exception as exc:             # provider down, rate limited, malformed response: try the backup
+                    last_error = type(exc).__name__
+                    span.failed(last_error)
+                    if self.breaker:
+                        self.breaker.record(name, failed=is_outage(exc))
+                    continue
+                if self.breaker:
+                    self.breaker.record(name, failed=False)
+                usd, tokens = self._cost(name, msg)
+                usage = getattr(msg, "usage_metadata", None) or {}
+                span.set(cost=usd, tokens_in=usage.get("input_tokens"), tokens_out=usage.get("output_tokens"))
             self.budget.add(usd, tokens)
             provider = str((getattr(msg, "response_metadata", None) or {}).get("model_provider") or "openrouter")
             self.on_usage(name, provider, usd, tokens)
             return msg
         self.failures += 1
-        raise RuntimeError(f"all models failed for {role}: {type(last_error).__name__}")   # never echo provider text (may carry request details)
+        raise RuntimeError(f"all models failed for {role}: {last_error}")   # never echo provider text (may carry request details)

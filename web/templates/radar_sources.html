@@ -37,5 +37,19 @@
 </div>
 <p class="muted" id="feed-copied" role="status" aria-live="polite"></p>
 </section>
-<script src="/static/radar-feed.js?v=1"></script>
+{% if mcp_url %}
+<section id="mcp">
+<h2>Use Radar from your own AI tool (MCP)</h2>
+<p>Any AI tool that supports MCP (the Model Context Protocol) can read Radar's data directly. Add this address as a remote server and choose "streamable HTTP" if it asks. No login, read only, and no model is called.</p>
+<div class="feed-box">
+  <input type="text" id="mcp-url" value="{{ mcp_url }}" readonly aria-label="MCP server address">
+  <button type="button" data-copy="mcp-url">Copy</button>
+</div>
+<p class="muted" id="mcp-copied" role="status" aria-live="polite"></p>
+<p>It offers {{ mcp_tools | length }} tools:</p>
+<ul>{% for name, what in mcp_tools %}<li><span class="mono">{{ name }}</span>: {{ what }}</li>{% endfor %}</ul>
+<p class="muted">Then ask it, for example: "What breaks if I move langgraph from 1.2.0 to the latest version?"</p>
+</section>
+{% endif %}
+<script src="/static/radar-feed.js?v=2"></script>
 {% endblock %}
