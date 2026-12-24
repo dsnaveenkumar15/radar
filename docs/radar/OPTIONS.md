@@ -84,7 +84,7 @@ Old addresses still work: `/archive`, `/trends`, `/agent` (redirects to `/upgrad
 - **Subscribe:** `/feed.xml` for any RSS reader. It carries the last digests, newest first; each title starts with its
   impact (breaking, notable, minor) so the reader can filter.
 
-## Use Radar from an AI tool (MCP), not deployed yet
+## Use Radar from an AI tool (MCP)
 
 - With `MCP_ENABLED=1` the Sources page shows the address (`/mcp`) and the four read-only tools: `packages`, `api_changes`,
   `migration_notes`, `advisories`. No login, no model, nothing stored.
@@ -111,4 +111,4 @@ Old addresses still work: `/archive`, `/trends`, `/agent` (redirects to `/upgrad
 ## Try it
 
 Upgrade check, Ask and the home page's search box each have a **Try a sample** row: one click fills the form and says what to
-expect. What each sample shows: `test-data/README.md` next to this file. (Built 2026-12-24, not deployed yet.)
+expect. What each sample shows: `test-data/README.md` next to this file. (Built and deployed 2026-12-24.)

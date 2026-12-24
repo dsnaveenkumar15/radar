@@ -37,6 +37,15 @@ def test_each_page_offers_its_samples_and_every_field_they_fill_exists(tmp_path,
     assert all(f'id="{field}"' in page for s in samples for field in s["fill"])
 
 
+def test_the_up_to_date_sample_follows_radars_own_latest_versions():
+    before = json.dumps(radar_samples.QUICK)
+    filled = radar_samples.quick({"pypi:anthropic": {"latest_stable": "9.8.7"}, "pypi:openai": {"latest_stable": None}, "pypi:mcp": "bad"})
+    deps = {s["label"]: s["fill"]["deps"] for s in filled}
+    assert "anthropic==9.8.7\n" in deps["Up to date"] and "openai==3.71.0\n" in deps["Up to date"] and "mcp==2.3.0" in deps["Up to date"]
+    assert [s for s in filled if s["label"] != "Up to date"] == [s for s in radar_samples.QUICK if s["label"] != "Up to date"]
+    assert json.dumps(radar_samples.QUICK) == before
+
+
 def test_the_home_search_box_offers_the_same_questions():
     template = (ROOT / "web/templates/radar_home.html").read_text(encoding="utf-8")
     assert 'id="home-q"' in template and "radar_samples.html" in template and "radar-samples.js" in template
@@ -50,7 +59,7 @@ def test_the_numbers_a_quick_sample_promises_are_what_the_page_reads(sample, rea
     out = json.loads(subprocess.run([NODE, "-"], input=script, cwd=ROOT, capture_output=True, text=True, check=True).stdout)
     names = [f"{d['ecosystem']}:{d['name']}" for d in out["deps"]]
     assert (len(names), out["skipped"], len(TRACKED & set(names))) == (read, 0, tracked)
-    said = [int(n) for n in re.findall(r"\b\d+\b", sample["expect"].replace("16 December 2026", ""))]
+    said = [int(n) for n in re.findall(r"\b\d+\b", sample["expect"])]
     assert said == ([read, tracked] if 0 < tracked < read else [read])
 
 

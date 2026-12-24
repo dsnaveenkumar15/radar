@@ -1,6 +1,7 @@
 """Ready test data for every Radar input: one click fills the field, the visitor still presses the button. `expect` says
 only what is always true or what to look at, because Radar's data grows and a model decides some results. Dependency
 files live in radar/samples/; docs/radar/test-data/README.md describes them."""
+import re
 from pathlib import Path
 
 import radar
@@ -33,14 +34,23 @@ QUICK = [
            "4 old Node versions, 3 of them in packages Radar tracks. Look for removed functions and security advisories. "
            "express is not tracked, and Radar says so."),
     _quick("Up to date", "up-to-date/requirements.txt",
-           "5 packages, at their latest versions on 16 December 2026. Look for \"At the latest version Radar knows\". "
-           "A package with a newer release since then shows what changed."),
+           "5 packages, each at the latest version Radar knows today. Look for \"At the latest version Radar knows\"."),
     _quick("Not tracked", "not-tracked/requirements.txt",
            "3 packages Radar does not track. For each one it says that nothing is known, and that this is not the same as safe."),
     _quick("Lock file", "lockfile/uv.lock",
            "A lock file with 4 packages, 3 of them tracked. It shows that lock files are read the same way as a "
            "requirements file."),
 ]
+
+
+def quick(packages: dict) -> list[dict]:
+    """QUICK with the up-to-date file's versions taken from Radar's data, so the sample stays true after new releases."""
+    def pin(m):
+        info = packages.get(f"pypi:{m[1]}")
+        return f"{m[1]}=={(info.get('latest_stable') if isinstance(info, dict) else None) or m[2]}"
+    return [{**s, "fill": {**s["fill"], "deps": re.sub(r"(?m)^([\w.-]+)==(\S+)", pin, s["fill"]["deps"])}}
+            if s["label"] == "Up to date" else s for s in QUICK]
+
 
 _AGAIN = " A new run can differ, because Radar's data grows and a model decides."
 DEEP = [

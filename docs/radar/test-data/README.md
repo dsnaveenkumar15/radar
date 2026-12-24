@@ -5,7 +5,7 @@ need this file: one click fills the form and says what to expect; you press the 
 [`radar/samples/`](../../../radar/samples/) (the app serves them from there, so there is one copy); the buttons are in
 `web/radar_samples.py`.
 
-(Built 2026-12-24, not deployed yet. Until then the live site has no sample buttons.)
+(Built and deployed 2026-12-24.)
 
 Results below are what the live site showed on 2026-12-16. Radar's data grows with every new release, so the counts will drift. The shape stays the same.
 
@@ -17,7 +17,7 @@ Click a sample (or choose a file, or paste its text) and press "Check my stack".
 |---|---|
 | `old-python/requirements.txt` | 8 dependencies read. anthropic 1.12.1 → 2.21.0 shows about 100 breaking changes. crewai, openai, llama-index-core, mcp each get a changes list. langchain and langgraph are shown with their versions. `requests` is listed as not tracked. |
 | `old-node/package.json` | 4 dependencies read. @anthropic-ai/sdk 0.132.1 → 1.21.0 shows 6 breaking changes (HUMAN_PROMPT, AI_PROMPT, completions removed). @modelcontextprotocol/sdk 1.29.0 → 1.32.2 shows 6 security advisories, several high. `express` is listed as not tracked. |
-| `up-to-date/requirements.txt` | 5 dependencies read. Each says "at the latest version Radar knows". Two old langchain advisories (GHSA-3hjh-jh2h-vrg6, GHSA-655w-fm8m-m478) are still listed as "unknown, check manually": their fix is recorded as a git commit id, not a version number, so Radar cannot compare against it and says so instead of guessing. |
+| `up-to-date/requirements.txt` | 5 dependencies read. The sample button fills in the latest versions from Radar's data, so each says "at the latest version Radar knows" (the file itself keeps the versions of 2026-12-16). Two old langchain advisories (GHSA-3hjh-jh2h-vrg6, GHSA-655w-fm8m-m478) are still listed as "unknown, check manually": their fix is recorded as a git commit id, not a version number, so Radar cannot compare against it and says so instead of guessing. |
 | `not-tracked/requirements.txt` | 3 dependencies read. Each says "Radar does not track this package, so nothing is known about it. That is not the same as safe." This proves Radar never calls an unknown package safe. |
 | `lockfile/uv.lock` | 4 dependencies read, same anthropic result as the requirements file. Shows lock files work. |
 

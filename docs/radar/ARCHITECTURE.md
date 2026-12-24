@@ -92,7 +92,7 @@ flowchart LR
   (`AGENT_DAILY_USD`, default $1.00; currently overridden to $0.25).
 - **Repository content is untrusted:** fenced in prompts; tools only read the fetched snapshot; nothing from a
   repository is ever executed.
-- **Tools over MCP** (built 2026-12-24, not deployed yet): the investigator's file tools (`ReadLines`, `FindUsages`) stay local,
+- **Tools over MCP** (built and deployed 2026-12-24): the investigator's file tools (`ReadLines`, `FindUsages`) stay local,
   so a visitor's code never leaves the process. Radar's own data comes from its MCP server through the SDK's in-memory
   client: `radar_api_changes` and `radar_migration_notes`, with names and schemas read from `tools/list`. A call has 5 seconds;
   an error comes back as text and costs one turn. Same limits as before.
@@ -104,7 +104,7 @@ flowchart LR
   server-sent events that survive a reload; recorded runs replay at no cost (`showcase=1`). A restart marks runs in
   flight as failed. Visitor keys are salted hashes.
 
-### Radar's MCP server (built 2026-12-24, not deployed yet)
+### Radar's MCP server (built and deployed 2026-12-24)
 
 `radar/mcp_server.py`: `build_server(data)` gives four read-only tools over the published release. No model, no storage, no
 login. Inputs are pattern-checked and length-limited; long results are cut and carry a `left_out` count. The web app serves it

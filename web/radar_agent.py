@@ -53,7 +53,8 @@ def upgrade_page(request: Request, mode: str = "quick"):
     from web.app import render
     mode = mode if mode in UPGRADE_MODES else "quick"
     if mode == "quick":
-        return render(request, "radar_upgrade.html", mode=mode, samples=radar_samples.QUICK)
+        return render(request, "radar_upgrade.html", mode=mode,
+                      samples=radar_samples.quick(request.app.state.radar_data.upgrade()["packages"]))
     conn = connect(request.app.state.settings.db_path)
     try:
         runs.ensure_schema(conn)
