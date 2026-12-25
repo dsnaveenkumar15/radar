@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.middleware.gzip import GZipMiddleware
 
 from core.agent import tracing
 from core.db import connect
@@ -22,6 +23,22 @@ from web.ratelimit import RateLimiter
 from web.security import apply_security_headers, planet_for_host
 
 HERE = Path(__file__).parent
+
+KEEP = "public, max-age=604800"            # a week: a changed file gets a new ?v=, and a forgotten one heals by itself
+PRIVATE_PATHS = ("/admin", "/internal", "/mcp")
+
+
+class PublicGZip:
+    """Compress pages and static files. Not the owner's pages (they mix secrets with input) and not live streams, which gzip
+    would hold back; Starlette leaves event streams alone, and the private paths skip it altogether."""
+
+    def __init__(self, app):
+        self.app, self.gzip = app, GZipMiddleware(app, minimum_size=1000, compresslevel=6)
+
+    async def __call__(self, scope, receive, send):
+        private = scope["type"] != "http" or scope["path"].startswith(PRIVATE_PATHS)
+        await (self.app if private else self.gzip)(scope, receive, send)
+
 
 MAX_API_BODY = 600_000   # CheckRequest caps each field at 200 000 chars; rejected before the body is read
 
@@ -223,10 +240,15 @@ def create_app(settings: Settings) -> FastAPI:
         else:
             request.state.planet = planet
             response = await call_next(request)
+        static = request.url.path.startswith("/static/") and response.status_code in (200, 304)
+        if static and ("v" in request.query_params or request.url.path.endswith(".woff2")):
+            response.headers["Cache-Control"] = KEEP
         # Only Trust's BYOK deep audit talks to the Claude API, from the visitor's browser.
         browser_claude = planet == "trust"
         apply_security_headers(response, "'self' https://api.anthropic.com" if browser_claude else "'self'")
         return response
+
+    app.add_middleware(PublicGZip)
 
     @app.exception_handler(Busy)
     async def busy(request: Request, exc: Busy):
