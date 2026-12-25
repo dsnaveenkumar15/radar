@@ -12,7 +12,9 @@ def install(run_store, api_key) -> None:
     run_store.control = control
 
 
-def register(app, prefix: str, label: str, run_store, config_attr: str) -> None:
+def register(app, prefix: str, label: str, run_store, config_attr: str, roles: dict[str, str] | None = None) -> None:
+    """`roles` names the agent's model settings for the owner, e.g. {"fast_model": "Design model"}."""
     if not hasattr(app.state, "control_agents"):
         app.state.control_agents = []
-    app.state.control_agents.append({"prefix": prefix, "label": label, "store": run_store, "config_attr": config_attr})
+    app.state.control_agents.append({"prefix": prefix, "label": label, "store": run_store, "config_attr": config_attr,
+                                     "roles": roles or {"fast_model": "Main model", "strong_model": "Second model"}})

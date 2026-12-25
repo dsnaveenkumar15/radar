@@ -153,6 +153,6 @@ def stages(conn, *, backend, embedder, registry, sources, data_root, model, cloc
         ("synth", lambda job, out: stage_synth(conn, backend, out["prepare"], registry.stack_tags(), clock(),
                                                job.payload["date"])),
         ("validate", lambda job, out: stage_validate(conn, out["synth"], out["prepare"], registry, clock())),
-        ("publish", lambda job, out: stage_publish(conn, out, sources, registry, data_root, model, clock(),
+        ("publish", lambda job, out: stage_publish(conn, out, sources, registry, data_root, model() if callable(model) else model, clock(),
                                                    job.payload["date"])),
     ]

@@ -83,7 +83,8 @@ def _wire_redteam(app: FastAPI, settings: Settings) -> None:
     from web import admin_trust
     app.include_router(admin_trust.router)
     app.state.admin_sections["trust"] = admin_trust.section
-    _control(app, settings, rt_runs.STORE, "redteam", "Red Team", "redteam_config", "redteam_runner")
+    _control(app, settings, rt_runs.STORE, "redteam", "Red Team", "redteam_config", "redteam_runner",
+             {"fast_model": "Model under attack", "strong_model": "Judge model", "small_model": "Second model under attack"})
     try:                                                 # a restart ends runs that were in flight; old runs expire
         conn = connect(settings.db_path)
         try:
@@ -96,7 +97,8 @@ def _wire_redteam(app: FastAPI, settings: Settings) -> None:
         pass
 
 
-def _control(app: FastAPI, settings: Settings, run_store, prefix: str, label: str, config_attr: str, runner_attr: str) -> None:
+def _control(app: FastAPI, settings: Settings, run_store, prefix: str, label: str, config_attr: str, runner_attr: str,
+             roles: dict[str, str]) -> None:
     """Put one agent under the console's controls: effective settings, stop-all and the brake, live runs-at-once."""
     from core.control import agents as control_agents
 
@@ -107,7 +109,7 @@ def _control(app: FastAPI, settings: Settings, run_store, prefix: str, label: st
         finally:
             conn.close()
     control_agents.install(run_store, lambda: os.environ.get("OPENROUTER_API_KEY", ""))
-    control_agents.register(app, prefix, label, run_store, config_attr)
+    control_agents.register(app, prefix, label, run_store, config_attr, roles)
     getattr(app.state, runner_attr).limit = concurrent
 
 
@@ -141,7 +143,8 @@ def _wire_radar_agent(app: FastAPI, settings: Settings) -> None:
     app.state.agent_config = load_config()
     app.state.agent_runner = agent_runs.Runner(settings.db_path, app.state.agent_config, make_context_factory(app, settings))
     app.include_router(radar_agent.router)
-    _control(app, settings, agent_runs.STORE, "agent", "Upgrade agent", "agent_config", "agent_runner")
+    _control(app, settings, agent_runs.STORE, "agent", "Upgrade agent", "agent_config", "agent_runner",
+             {"fast_model": "Research model", "strong_model": "Planning and report model"})
     try:                                                 # a restart ends runs that were in flight; old runs expire
         conn = connect(settings.db_path)
         try:
@@ -164,7 +167,8 @@ def _wire_architect(app: FastAPI, settings: Settings) -> None:
     work = arch_runs.make_work(lambda: app.state.architect_config, factory, lambda: blueprints_architect.sources(app))
     app.state.architect_runner = Runner(settings.db_path, app.state.architect_config, arch_runs.STORE, work, arch_runs.error_text)
     app.include_router(blueprints_architect.router)
-    _control(app, settings, arch_runs.STORE, "architect", "Architect", "architect_config", "architect_runner")
+    _control(app, settings, arch_runs.STORE, "architect", "Architect", "architect_config", "architect_runner",
+             {"fast_model": "Design model", "strong_model": "Review model"})
     try:                                                 # runs a restart cut off continue from their last step; old runs expire
         conn = connect(settings.db_path)
         try:

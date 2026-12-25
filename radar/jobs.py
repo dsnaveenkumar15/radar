@@ -5,7 +5,7 @@ import time
 import httpx
 
 from core.claude_cli import ClaudeCliBackend  # noqa: F401  (kept importable for callers and tests)
-from core.control.batch import make_backend
+from core.control.batch import make_backend, model_name
 from core.github import GitHub
 from core.jobs import enqueue
 from core.periodic import schedule
@@ -65,7 +65,6 @@ def build_job_types(conn, github=None, backend=None, use_llm: bool = True, clien
         backend = None
     elif backend is None:
         backend = make_backend(conn, os.environ, "RADAR_MODEL")      # OpenRouter under the daily cap, else the Claude CLI
-    model = getattr(getattr(backend, "inner", backend), "model", None) or getattr(backend, "name", None)
     data_root = data_root or os.environ.get("DATA_ROOT", "data/published")
     return {
         COLLECT_JOB: JobType("radar", [("collect", lambda job, out: run_collect(
@@ -74,7 +73,7 @@ def build_job_types(conn, github=None, backend=None, use_llm: bool = True, clien
         BACKFILL_JOB: JobType("radar", [("backfill", lambda job, out: backfill_api_surface(conn, fetcher, sources, clock()))]),
         ADVISORY_JOB: JobType("radar", [("advisories", lambda job, out: refresh_advisories(conn, client, sources, clock()))]),
         DIGEST_JOB: JobType("radar", digest.stages(conn, backend=backend, embedder=embedder, registry=registry,
-                                                   sources=sources, data_root=data_root, model=model, clock=clock)),
+                                                   sources=sources, data_root=data_root, model=lambda: model_name(backend), clock=clock)),
         TRENDS_JOB: JobType("radar", trends.stages(conn, backend=backend, registry=registry, data_root=data_root, clock=clock)),
         AUX_JOB: JobType("radar", [("aux", lambda job, out: publish_aux(conn, data_root, clock()))]),
         EMBED_JOB: JobType("radar", [("embed", lambda job, out: backfill(conn, embedder, EMBED_BATCH))]),

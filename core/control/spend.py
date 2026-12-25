@@ -34,11 +34,16 @@ def days(conn, now: float, n: int = 30) -> list[dict]:
 
 class CappedBackend:
     def __init__(self, conn, inner, api_key: str, env_daily_usd: float, clock=time.time,
-                 cap_setting: str | None = "batch.daily_usd"):
+                 cap_setting: str | None = "batch.daily_usd", model_setting: str | None = "batch.model"):
         self.conn, self.inner, self.api_key, self.env_daily_usd, self.clock = conn, inner, api_key, env_daily_usd, clock
         self.cap_setting = cap_setting                 # console override of the cap; None: the given cap always holds
-        self.name, self.model = inner.name, getattr(inner, "model", None)
+        self.name, self.env_model, self.model_setting = inner.name, getattr(inner, "model", None), model_setting
         store.ensure(conn)
+
+    @property
+    def model(self):
+        """The model of the next call: the one chosen in the console, else the .env one."""
+        return (store.get(self.conn, self.model_setting) if self.model_setting else None) or self.env_model
 
     def _refuse(self, reason: str, until: float):
         exc = QuotaDeferred(reason)
@@ -58,6 +63,8 @@ class CappedBackend:
         cap = self.env_daily_usd if cap is None else cap
         if today(self.conn, now)["usd"] >= cap:
             self._refuse("today's batch budget is used up", _tomorrow(now))
+        if self.env_model:
+            self.inner.model = self.model
         text = self.inner(prompt, json_schema)
         u = getattr(self.inner, "last_usage", {"usd": 0.0, "tokens": 0})
         self.conn.execute("INSERT INTO batch_spend(day, usd, tokens, calls) VALUES (?, ?, ?, 1) ON CONFLICT(day) DO UPDATE SET "

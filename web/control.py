@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from core.control import brake, report, spend, store
+from core.control import brake, models, report, spend, store
 from core.db import connect
 
 router = APIRouter()
@@ -19,7 +19,7 @@ FIELDS = tuple(store.AGENT_FIELDS)
 
 class Change(BaseModel):
     key: str
-    value: bool | int | float | None = None
+    value: bool | int | float | str | None = None
     note: str = ""
 
 
@@ -39,6 +39,48 @@ def _models(cfg) -> dict:
     if getattr(cfg, "small_models", None):
         out["small"] = list(cfg.small_models)
     return out
+
+
+def _env_models(cfg, field: str) -> list[str]:
+    return list(getattr(cfg, models.FIELDS[field], None) or [])
+
+
+def _choices(conn, agent: dict, cfg) -> list[dict]:
+    """The agent's model settings. A role with no .env model is not in use, so it is not offered."""
+    chosen = store.overrides(conn, agent["prefix"])
+    out = []
+    for field, title in agent["roles"].items():
+        env = _env_models(cfg, field)
+        if not env:
+            continue
+        note = ""
+        if field == "fast_model" and getattr(cfg, "public_models", None) and field not in chosen:
+            note = f"For public input the free {cfg.public_models[0]} is asked first. A model chosen here replaces it."
+        elif models.FIELDS[field] in getattr(cfg, "no_backup", ()):
+            note = "No backup: a report names the model it attacked."
+        out.append(models.choice(f"{agent['prefix']}.{field}", field, title, env, chosen.get(field), note))
+    return out
+
+
+def _clash(conn, agent: dict, cfg, field: str, value: str | None) -> bool:
+    """Would the change make one model do both jobs? The second model checks the first and is its backup."""
+    if field not in ("fast_model", "strong_model"):
+        return False
+    env = {f: (_env_models(cfg, f) or [None])[0] for f in ("fast_model", "strong_model")}
+    now = {f: store.overrides(conn, agent["prefix"]).get(f) or env[f] for f in env}
+    now[field] = value or env[field]
+    return now["fast_model"] == now["strong_model"] and env["fast_model"] != env["strong_model"]
+
+
+def _ask(request: Request, conn, now: float) -> dict | None:
+    """Radar's question box, when it runs on OpenRouter: its model and its daily limit."""
+    s = request.app.state.settings
+    if not (getattr(s, "ask_model", "") and s.openrouter_key and "radar" in s.enabled_planets):
+        return None
+    cap = store.get(conn, "ask.daily_usd")
+    return {"daily_usd": s.ask_daily_usd if cap is None else cap, "default_daily_usd": s.ask_daily_usd, "overridden": cap is not None,
+            "model": models.choice("ask.model", "fast_model", "Model", [s.ask_model], store.get(conn, "ask.model"),
+                                   "If it fails or the limit is reached, the local model answers.")}
 
 
 def _effective(conn, agent: dict, cfg) -> dict:
@@ -61,14 +103,19 @@ def read(request: Request):
             cfg = getattr(request.app.state, a["config_attr"])
             agents.append({"prefix": a["prefix"], "label": a["label"], "env": {f: getattr(cfg, f) for f in FIELDS},
                            "overrides": store.overrides(conn, a["prefix"]), "effective": _effective(conn, a, cfg),
-                           "models": _models(cfg), "days": report.agent_days(conn, a["store"], now),
-                           "runs": report.recent_runs(conn, a["store"])})
+                           "models": _models(store.effective(conn, a["prefix"], cfg)), "choices": _choices(conn, a, cfg),
+                           "days": report.agent_days(conn, a["store"], now), "runs": report.recent_runs(conn, a["store"])})
         key = os.environ.get("OPENROUTER_API_KEY", "")
-        cap = store.get(conn, "batch.daily_usd")
+        cap, batch_model = store.get(conn, "batch.daily_usd"), os.environ.get("BATCH_MODEL", "") or None
+        env_batch_usd = float(os.environ.get("BATCH_DAILY_USD", "0.03"))
         return {"app": ",".join(sorted(request.app.state.settings.enabled_planets)), "now": now, "agents": agents,
                 "batch": {"enabled": store.get(conn, "batch.enabled") is not False,
-                          "daily_usd": float(os.environ.get("BATCH_DAILY_USD", "0.03")) if cap is None else cap,
-                          "model": os.environ.get("BATCH_MODEL", "") or None, "days": spend.days(conn, now)},
+                          "daily_usd": env_batch_usd if cap is None else cap, "default_daily_usd": env_batch_usd,
+                          "model": batch_model and (store.get(conn, "batch.model") or batch_model),
+                          "choice": batch_model and models.choice("batch.model", "fast_model", "Model", [batch_model],
+                                                                  store.get(conn, "batch.model")),
+                          "days": spend.days(conn, now)},
+                "ask": _ask(request, conn, now),
                 "global": {"brake_pct": store.get(conn, "global.brake_pct") or brake.DEFAULT_PCT,
                            "stop_all": bool(store.get(conn, "global.stop_all")), "brake": brake.key_status(conn, key, now)},
                 "worker": report.worker(conn, now), "jobs": report.recent_jobs(conn),
@@ -87,22 +134,30 @@ def write(request: Request, change: Change):
     try:
         store.ensure(conn)
         agents = {a["prefix"]: a for a in _agents(request)}
+        prefix, _, field = change.key.partition(".")
+        agent = agents.get(prefix)
+        cfg = getattr(request.app.state, agent["config_attr"]) if agent else None
         try:
+            if prefix == "ask" and _ask(request, conn, now) is None:
+                raise ValueError("this app has no question box on OpenRouter")
+            if agent and field in models.FIELDS and _clash(conn, agent, cfg, field, change.value):
+                raise ValueError("the two models must be different, because the second one checks the first; change the other one first")
             if change.value is None:
                 store.check_key(change.key, set(agents))
                 store.clear(conn, change.key, change.note, now)
             else:
-                store.set(conn, change.key, change.value, change.note, now, set(agents))
+                env = {"batch": [os.environ.get("BATCH_MODEL", "")], "ask": [getattr(request.app.state.settings, "ask_model", "")]}
+                env_models = _env_models(cfg, field) if agent and field in models.FIELDS else env.get(prefix, [])
+                options = [m for m in models.allowed(field, env_models) if m] if any(env_models) else ()
+                store.set(conn, change.key, change.value, change.note, now, set(agents), options)
         except ValueError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
-        prefix, _, field = change.key.partition(".")
-        agent = agents.get(prefix)
         if agent and field == "enabled":                  # the agent's own on/off switch follows the console's
             agent["store"].ensure_schema(conn)
             agent["store"].set_enabled(conn, change.value is not False)
         value = store.get(conn, change.key)
         if value is None and agent:
-            value = _effective(conn, agent, getattr(request.app.state, agent["config_attr"]))[field]
+            value = (_env_models(cfg, field) or [None])[0] if field in models.FIELDS else _effective(conn, agent, cfg)[field]
         return {"key": change.key, "effective": value}
     finally:
         conn.close()

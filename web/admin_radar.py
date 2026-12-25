@@ -20,7 +20,7 @@ def section(conn, now: float) -> dict:
     radar_store.ensure_schema(conn)
     latest = conn.execute("SELECT date, status, synthesis FROM radar_digests ORDER BY date DESC LIMIT 1").fetchone()
     agent_runs.ensure_schema(conn)
-    cfg = load_config()
+    cfg = agent_runs.STORE.effective_config(conn, load_config())     # with the limits set in the console
     return {"radar_failing": radar_store.failing_sources(conn, now), "radar_latest": latest,
             "entity_ids": [e.id for e in load_entities().entities], "manual_updates": radar_store.supersessions(conn),
             "agent_spend": agent_runs.day_spend(conn, now), "agent_cap": cfg.daily_usd, "agent_configured": cfg.enabled,

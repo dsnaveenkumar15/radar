@@ -59,6 +59,7 @@
     "tests/test_core_control_store.py",
     "tests/test_core_control_brake.py",
     "tests/test_core_control_agents.py",
-    "tests/test_core_control_batch.py"
+    "tests/test_core_control_batch.py",
+    "tests/test_core_control_models.py"
   ]
 }

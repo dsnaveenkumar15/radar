@@ -24,7 +24,8 @@ def hosted_backend(conn, settings, inner=None):
     if not (settings.ask_model and settings.openrouter_key):
         return None
     inner = inner or OpenRouterBackend(settings.ask_model, settings.openrouter_key, client=CLIENT)
-    return CappedBackend(conn, inner, settings.openrouter_key, settings.ask_daily_usd, cap_setting=None)
+    return CappedBackend(conn, inner, settings.openrouter_key, settings.ask_daily_usd, cap_setting="ask.daily_usd",
+                         model_setting="ask.model")
 
 
 class AskRequest(BaseModel):

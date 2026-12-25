@@ -7,6 +7,11 @@ from core.openrouter import OpenRouterBackend
 from core.scheduler import GuardedBackend
 
 
+def model_name(backend) -> str | None:
+    """The model to record with a result. Asked when the result is recorded, because the owner can change it in the console."""
+    return getattr(backend, "model", None) or getattr(getattr(backend, "inner", None), "model", None) or getattr(backend, "name", None)
+
+
 def make_backend(conn, env=os.environ, claude_model_var: str = "TRUST_MODEL"):
     key, model = env.get("OPENROUTER_API_KEY", ""), env.get("BATCH_MODEL", "")
     if key and model:
