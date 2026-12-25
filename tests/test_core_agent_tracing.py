@@ -59,3 +59,17 @@ def test_no_span_holds_the_run_id_the_prompt_the_reply_or_an_error_text(spans):
     text = json.dumps([json.loads(s.to_json()) for s in spans()])
     assert "MARKER" not in text and "private-run-id" not in text
     assert "ValueError" in text
+
+
+def test_the_web_app_sends_no_request_traces_of_its_own_because_an_address_can_be_a_private_link(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from opentelemetry import trace
+    from opentelemetry.sdk.trace import TracerProvider
+
+    from tests.webutil import make_settings
+    from web.app import create_app
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:9")
+    monkeypatch.setattr(tracing, "setup", lambda *a, **k: None)
+    with TestClient(create_app(make_settings(tmp_path)), base_url="http://blueprints.localhost") as client:
+        assert client.get("/healthz").status_code == 200
+    assert not isinstance(trace.get_tracer_provider(), TracerProvider)

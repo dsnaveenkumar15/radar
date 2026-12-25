@@ -214,7 +214,9 @@ WIRING = {"trust": _wire_trust, "radar": _wire_radar, "blueprints": _wire_bluepr
 def create_app(settings: Settings) -> FastAPI:
     enabled = settings.enabled_planets
     hosts = {planet: host for planet, host in settings.hosts.items() if planet in enabled}
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=mcp.lifespan if settings.mcp_enabled else None)
+    # FastAPI's own request spans carry full addresses, and a run page's address is its private link: core.agent.tracing is the only exporter.
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=mcp.lifespan if settings.mcp_enabled else None,
+                  telemetry={"auto_configure": False})
     app.state.settings = settings
     app.state.admin_limiter = RateLimiter(per_minute=30, burst=30)
     app.state.admin_sections = {}      # planet -> provider(conn, now) -> dict, in wiring order
