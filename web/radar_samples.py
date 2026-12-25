@@ -19,7 +19,7 @@ def _quick(label: str, path: str, expect: str) -> dict:
 
 
 def _repo(label: str, url: str, expect: str) -> dict:
-    return {"label": label, "expect": expect, "fill": {"repo-url": url, "paste-name": "", "paste-text": ""}}
+    return {"label": label, "expect": expect, "fill": {"repo-url": url}}
 
 
 def _ask(label: str, question: str, expect: str) -> dict:
@@ -34,7 +34,7 @@ QUICK = [
            "4 old Node versions, 3 of them in packages Radar tracks. Look for removed functions and security advisories. "
            "express is not tracked, and Radar says so."),
     _quick("Up to date", "up-to-date/requirements.txt",
-           "5 packages, each at the latest version Radar knows today. Look for \"At the latest version Radar knows\"."),
+           "5 packages, each at the latest version Radar knows today. Look for \"Up to date\"."),
     _quick("Not tracked", "not-tracked/requirements.txt",
            "3 packages Radar does not track. For each one it says that nothing is known, and that this is not the same as safe."),
     _quick("Lock file", "lockfile/uv.lock",
@@ -53,28 +53,13 @@ def quick(packages: dict) -> list[dict]:
 
 
 _AGAIN = " A new run can differ, because Radar's data grows and a model decides."
-DEEP = [
+REPOS = [
     _repo("Demo: chat app", DEMO + "chat-backend",
           "A small demo app with one old package. In the recorded run the agent confirmed 1 breaking line." + _AGAIN),
     _repo("Demo: tool agent", DEMO + "tool-agent",
           "A small demo app with one old package. In the recorded run the agent confirmed 3 breaking lines." + _AGAIN),
     _repo("Demo: note search", DEMO + "rag-service",
           "A small demo app with one old package. In the recorded run the agent confirmed 4 breaking lines." + _AGAIN),
-    _repo("Public: very old pin", "https://github.com/openai/openai-quickstart-python",
-          "A public project with a version older than Radar's records. Look for the note that says where Radar's data starts. "
-          "We have not recorded a result for this one."),
-    _repo("Public: old Node app", "https://github.com/openai/openai-quickstart-node",
-          "A public Node project that gives a range, not an exact version. Look for whether Radar asks for an exact version "
-          "instead of guessing. We have not recorded a result for this one."),
-    _repo("Public: nearly current", "https://github.com/modelcontextprotocol/quickstart-resources",
-          "Several small public examples in Python and TypeScript, mostly up to date. Look for few or no breaking lines. "
-          "We have not recorded a result for this one."),
-    _repo("Public: no versions", "https://github.com/langchain-ai/langgraph-example",
-          "A public project that lists packages without versions. Look for the note that asks for an exact version. "
-          "We have not recorded a result for this one."),
-    {"label": "Pasted file", "fill": {"repo-url": "", "paste-name": "requirements.txt", "paste-text": _file("old-python/requirements.txt")},
-     "expect": "A dependency file with no code. Look at the trace: it counts the changes between each version and the latest. "
-               "With no code to check, no model is called and the run costs nothing."},
 ]
 
 ASK = [
@@ -88,4 +73,3 @@ ASK = [
     _ask("Should refuse", "What is the price per million tokens of Amazon Nova Premier?",
          "In our last test Radar had nothing on this. Look for \"Not in the Radar archive.\" instead of a guess."),
 ]
-HOME = [{**s, "fill": {"home-q": s["fill"]["ask-q"]}} for s in ASK]

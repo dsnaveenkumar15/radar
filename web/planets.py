@@ -15,18 +15,15 @@ PLANETS = {
     },
     "radar": {
         "name": "Radar", "tagline": "What changed in AI engineering, and whether it breaks your stack.",
-        "headline": "Know which AI library changes break your code.",
-        "lede": "Radar follows the releases of the libraries AI apps are built on and tells you which breaking "
-                "changes, deprecations and advisories sit between your versions and the latest.",
-        "action": ("Check my dependencies", "/upgrade"), "second": ("Ask about a change", "/ask"),
-        "theme": {"default": "dark", "css": "/static/themes/radar/theme.css?v=9", "mark": "/static/themes/radar/mark.svg",
-                  "preload": ["/static/themes/radar/fonts/jetbrains-mono-latin.woff2"]},
-        "steps": [("Paste your dependency file", "requirements.txt, package.json or a lock file. It is read in your "
-                                                 "browser."),
-                  ("Versions are compared", "Your pinned versions are matched against every release Radar has "
-                                            "tracked."),
-                  ("See what changes for you", "Breaking changes, deprecations, migrations and security advisories, "
-                                               "version by version.")],
+        "headline": "What changed in my AI libraries, and will it break my code?",
+        "lede": "Set the version you use. Radar compares it with the latest one. On the radar, closer to the centre means "
+                "more can break.",
+        "action": ("Check my code", "/upgrade"),
+        "theme": {"default": "light", "css": "/static/themes/radar/theme.css?v=10", "mark": "/static/themes/radar/mark.svg",
+                  "preload": ["/static/themes/radar/fonts/barlow-500.woff2", "/static/themes/radar/fonts/barlow-700.woff2"]},
+        "steps": [("Give Radar your versions", "A dependency file, a GitHub repo, or pick them by hand."),
+                  ("Versions are compared", "Your versions are matched against every release Radar has compared."),
+                  ("See what breaks", "Removed names, changed parameters and security advisories, release by release.")],
     },
     "blueprints": {
         "name": "Blueprints", "tagline": "Linted, living reference architectures for agentic systems.",

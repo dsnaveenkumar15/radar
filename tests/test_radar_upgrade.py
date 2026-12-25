@@ -14,18 +14,18 @@ def db(conn):
     return conn
 
 
-def snapshot(db, package, version):
+def snapshot(db, package, version, names=(), deprecated=()):
     eco, _, name = package.partition(":")
-    db.execute("INSERT INTO radar_api_snapshots(ecosystem, package, version, symbols, created_at) VALUES (?, ?, ?, '{}', 1)",
-               (eco, name, version))
+    symbols = {n: {"kind": "function", "params": [], "deprecated": n in deprecated} for n in names}
+    db.execute("INSERT INTO radar_api_snapshots(ecosystem, package, version, symbols, created_at) VALUES (?, ?, ?, ?, 1)",
+               (eco, name, version, json.dumps({"symbols": symbols})))
 
 
-def diff(db, package, old, new, breaking=(), deprecations=(), counts=None):
+def diff(db, package, old, new, breaking=()):
+    """A diff as the nightly job stores it: other published files still read these rows."""
     eco, _, name = package.partition(":")
     body = {"breaking": [{"symbol": s, "detail": d, "change": "removed", "severity": "breaking"} for s, d in breaking],
-            "deprecations": [{"symbol": s, "detail": "now deprecated"} for s in deprecations], "other": [], "added": [],
-            "counts": counts or {"breaking": len(breaking), "deprecations": len(deprecations), "added": 0, "removed": 0},
-            "truncated": False}
+            "deprecations": [], "other": [], "added": [], "counts": {"breaking": len(breaking), "deprecations": 0}, "truncated": False}
     db.execute("INSERT INTO radar_api_diffs(ecosystem, package, from_version, to_version, diff, created_at) VALUES (?, ?, ?, ?, ?, 1)",
                (eco, name, old, new, json.dumps(body)))
 
@@ -37,11 +37,11 @@ def advisory(db, package, vid, affected, severity="high", published=NOW - 86400)
 
 
 def populated(db):
-    for v in ("1.0.0", "1.1.0", "1.2.0"):
-        snapshot(db, "pypi:libx", v)
+    snapshot(db, "pypi:libx", "1.0.0", ["libx.run", "libx.old", "libx.keep"])
+    snapshot(db, "pypi:libx", "1.1.0", ["libx.old", "libx.keep"], deprecated=["libx.old"])
+    snapshot(db, "pypi:libx", "1.2.0", ["libx.old", "libx.keep"], deprecated=["libx.old"])
     snapshot(db, "pypi:libx", "1.3.0rc1")
-    diff(db, "pypi:libx", "1.0.0", "1.1.0", breaking=[("libx.run", "removed from the public API")], deprecations=["libx.old"])
-    diff(db, "pypi:libx", "1.1.0", "1.2.0")
+    diff(db, "pypi:libx", "1.0.0", "1.1.0", breaking=[("libx.run", "removed from the public API")])
     advisory(db, "pypi:libx", "GHSA-1", [{"ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "1.0.0"}, {"fixed": "1.1.0"}]}]}])
 
 
@@ -52,7 +52,7 @@ def test_each_tracked_package_lists_its_stable_versions_diffs_and_latest(db):
     assert [(d["from"], d["to"]) for d in p["diffs"]] == [("1.0.0", "1.1.0"), ("1.1.0", "1.2.0")]
     first = p["diffs"][0]
     assert first["breaking"] == [{"symbol": "libx.run", "detail": "removed from the public API"}]
-    assert first["deprecations"] == [{"symbol": "libx.old", "detail": "now deprecated"}] and first["counts"]["breaking"] == 1
+    assert [c["symbol"] for c in first["deprecations"]] == ["libx.old"] and first["counts"] == {"breaking": 1, "deprecations": 1, "changes": 1}
 
 
 def test_advisories_carry_the_known_versions_they_affect_and_where_they_are_fixed(db):
@@ -62,12 +62,19 @@ def test_advisories_carry_the_known_versions_they_affect_and_where_they_are_fixe
                     "affected_versions": ["1.0.0"], "undetermined_versions": [], "closed": True, "fixed_in": ["1.1.0"]}]
 
 
-def test_long_diffs_are_capped_and_flagged(db):
-    snapshot(db, "pypi:big", "1.0.0")
-    snapshot(db, "pypi:big", "2.0.0")
-    diff(db, "pypi:big", "1.0.0", "2.0.0", breaking=[(f"big.f{i}", "removed") for i in range(40)])
+def test_every_name_is_listed_and_one_change_seen_through_many_paths_counts_once(db):
+    paths = [f"big.{p}Client" for p in ("", "client.", "client.client.")] + [f"big.f{i}" for i in range(150)]
+    snapshot(db, "pypi:big", "1.0.0", [*paths, "big.keep"])
+    snapshot(db, "pypi:big", "2.0.0", ["big.keep"])
     d = upgrade_facts(db, NOW, [])["packages"]["pypi:big"]["diffs"][0]
-    assert len(d["breaking"]) == 20 and d["truncated"] is True and d["counts"]["breaking"] == 40
+    assert len(d["breaking"]) == 153 and d["counts"] == {"breaking": 153, "deprecations": 0, "changes": 151}
+
+
+def test_a_package_whose_snapshots_cannot_be_read_has_no_versions_instead_of_no_changes(db):
+    populated(db)
+    db.execute("UPDATE radar_api_snapshots SET symbols='{broken' WHERE version='1.1.0'")
+    p = upgrade_facts(db, NOW, [])["packages"]["pypi:libx"]
+    assert p["versions"] == [] and p["latest_stable"] is None and p["diffs"] == []
 
 
 def test_migrations_come_from_published_digests_that_carry_a_breaking_fact(db):
@@ -125,12 +132,3 @@ def test_the_same_vulnerability_under_two_ids_is_listed_once_and_old_ones_are_co
     p = upgrade_facts(db, NOW, [])["packages"]["pypi:libx"]
     assert len(p["advisories"]) == 2 and p["advisories_omitted"] == 3
 
-
-def test_only_the_newest_diffs_are_published_and_the_rest_are_counted(db, monkeypatch):
-    from radar import upgrade
-    snapshot(db, "pypi:libx", "9.0.0")
-    for i in range(7):
-        diff(db, "pypi:libx", f"1.{i}.0", f"1.{i + 1}.0", breaking=[(f"libx.f{i}", "removed")])
-    monkeypatch.setattr(upgrade, "MAX_DIFFS", 5)
-    p = upgrade_facts(db, NOW, [])["packages"]["pypi:libx"]
-    assert [d["to"] for d in p["diffs"]] == [f"1.{i}.0" for i in range(3, 8)] and p["diffs_omitted"] == 2

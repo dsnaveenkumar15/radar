@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -12,28 +13,29 @@ JS = ROOT / "web" / "static" / "radar-live.js"
 NODE = shutil.which("node")
 
 
-def test_script_uses_dom_apis_and_survives_blocked_storage():
-    js = JS.read_text(encoding="utf-8")
-    assert "innerHTML" not in js and "eval(" not in js and "document.write" not in js
-    assert "localStorage" in js and "sessionStorage" in js and "catch" in js
-    assert "dataset.affects" in js and "dataset.generated" in js and "textContent" in js
+def test_scripts_use_dom_apis_and_survive_blocked_storage():
+    for name in ("radar-live.js", "radar-home.js", "radar-library.js", "radar-ask.js", "radar-agent.js", "radar-upgrade.js"):
+        js = (JS.parent / name).read_text(encoding="utf-8")
+        assert "innerHTML" not in js and "eval(" not in js and "document.write" not in js, name
+        assert "localStorage" not in js or "catch" in js, name
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
-def test_stack_matching_and_new_detection_logic():
-    script = ("const m = require('./web/static/radar-live.js');"
-              "console.log(JSON.stringify([m.matchesStack([], ['a']), m.matchesStack(['a','b'], []),"
-              " m.matchesStack(['a'], ['b']), m.matchesStack(['a','b'], ['b']),"
-              " m.isNew(10, 5), m.isNew(5, 10), m.isNew(10, 0), m.isNew(10, 10)]))")
+def test_the_filter_follows_my_libraries_or_else_the_ones_radar_follows():
+    script = ("const m = require('./web/static/radar-live.js'), t = {'pypi:mcp': 'mcp', 'npm:sdk': 'mcp', 'pypi:openai': 'openai'};"
+              "console.log(JSON.stringify([m.wantedTags(t, null), m.wantedTags(t, ['pypi:openai', 'pypi:gone']), m.wantedTags(t, ['pypi:gone']),"
+              " m.matches(['a', 'mcp'], ['mcp']), m.matches([], ['mcp']), m.matches(['a'], [])]))")
     out = subprocess.run([NODE, "-e", script], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    assert json.loads(out) == [True, True, False, True, True, False, False, False]
+    assert json.loads(out) == [{"tags": ["mcp", "openai"], "own": 0}, {"tags": ["openai"], "own": 1}, {"tags": ["mcp", "openai"], "own": 0},
+                               True, False, False]
 
 
-def test_digest_page_carries_the_markup_the_script_needs(settings):
-    publish_digests(settings.data_root, digest(clusters=[cluster("c1"), cluster("c2", synthesis=None)]))
+def test_the_digest_page_carries_the_markup_the_script_needs(settings):
+    publish_digests(settings.data_root, digest(clusters=[cluster("c1"), cluster("c2", "minor", synthesis=None)]))
     c = client(settings)
-    html = c.get("/").text
-    assert '<script src="/static/radar-live.js"></script>' in html
-    assert 'id="stack"' in html and 'data-tags="mcp"' in html and "hidden" in html
-    assert 'data-affects="mcp"' in html and 'data-affects=""' in html and 'data-generated="1790877600"' in html
+    html = c.get("/digest").text
+    assert re.search(r'<script src="/static/radar-live.js[^"]*"></script>', html)
+    for part in ('id="only"', 'id="only-label"', 'id="only-choose"', 'id="only-box"', 'id="n-small"', 'id="top-none"', 'id="lib-tags"'):
+        assert part in html, part
+    assert 'data-affects="mcp"' in html and 'data-affects=""' in html
     assert c.get("/static/radar-live.js").status_code == 200

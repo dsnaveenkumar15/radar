@@ -6,7 +6,7 @@ def test_sources_explains_the_feed_and_shows_its_address(settings):
     publish_digests(settings.data_root, digest("2026-10-02", [cluster("c1", "breaking")]))
     html = client(settings).get("/sources").text
     assert 'id="subscribe"' in html and 'id="feed-url"' in html and "radar.localhost/feed.xml" in html
-    assert 'data-copy="feed-url"' in html and "breaking" in html and 'href="/feed.xml"' in html
+    assert 'data-copy="feed-url"' in html and 'href="/feed.xml"' in html
     assert '<script src="/static/radar-feed.js' in html
 
 

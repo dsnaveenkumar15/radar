@@ -1,28 +1,14 @@
 {% extends "radar_base.html" %}
+{% import "radar_macros.html" as m %}
 {% block title %}Trends · {{ meta.name }}{% endblock %}
+{% block heading %}Trends{% endblock %}
+{% block lead %}{% if w %}{{ title[0] | upper }}{{ title[1:] }}: {{ m.plural(totals.clusters or 0, "update") }}, {{ totals.breaking or 0 }} breaking. The week before: {{ m.plural(totals.last_clusters or 0, "update") }}.{% else %}No weekly trends yet.{% endif %}{% endblock %}
 {% block content %}
-{% include "radar_switch.html" %}
-<h1>Trends{% if w %} · {{ w.week }}{% endif %}</h1>
-{% if not w %}
-<p class="muted">No weekly trends yet.</p>
-{% else %}
-{% set t = w.stats.totals %}
-<p class="muted mono">{{ t.digests or 0 }} digest(s), {{ t.clusters or 0 }} cluster(s), {{ t.breaking or 0 }} breaking, against {{ t.last_clusters or 0 }} clusters the week before. Counts are computed from the published digests.</p>
-<table>
-  <tr><th>entity</th><th>this week</th><th>last week</th><th>breaking</th></tr>
-  {% for e in w.stats.entities %}<tr><td>{{ e.name }}</td><td class="mono">{{ e.this }}</td><td class="mono">{{ e.last }}</td><td class="mono">{{ e.breaking }}</td></tr>{% else %}<tr><td colspan="4" class="muted">no entities counted</td></tr>{% endfor %}
-</table>
-{% if w.commentary %}
-<h2>Commentary</h2>
-<p class="muted">Written by a model from the counts above; code removed anything the counts do not support.</p>
-<p>{{ w.commentary.summary }}</p>
-{% if w.commentary.rising %}<h3>Rising</h3><ul>{% for m in w.commentary.rising %}<li><strong>{{ m.entity }}</strong> {{ m.why }}</li>{% endfor %}</ul>{% endif %}
-{% if w.commentary.falling %}<h3>Falling</h3><ul>{% for m in w.commentary.falling %}<li><strong>{{ m.entity }}</strong> {{ m.why }}</li>{% endfor %}</ul>{% endif %}
-{% if w.commentary.patterns %}<h3>Patterns</h3>
-{% for p in w.commentary.patterns %}<p><strong>{{ p.name }}</strong> {{ p.why }}<br>{% for cid in p.clusters %}{% set date, _, cluster = cid.partition("/") %}<a class="mono" href="/c/{{ date }}/{{ cluster }}">{{ cid }}</a> {% endfor %}</p>{% endfor %}{% endif %}
-{% else %}
-<p class="muted">No commentary this week: the counts above stand on their own.</p>
-{% endif %}
-{% endif %}
-{% if weeks %}<h2>Other weeks</h2><p>{% for k in weeks %}<a class="mono" href="/trends/{{ k.week }}">{{ k.week }}</a> {% endfor %}</p>{% endif %}
+{% if w %}<section class="pan" aria-labelledby="h-bars"><h2 id="h-bars">Updates for each library</h2>
+  <table class="bars"><thead class="visually-hidden"><tr><th scope="col">Library</th><th scope="col">Updates</th></tr></thead><tbody>
+  {% for r in rows %}<tr><th scope="row">{{ r.name }}</th><td><svg width="100%" height="18" aria-hidden="true"><rect width="{{ (100 * r.this / top) | round(1) }}%" height="18" rx="3"/></svg>
+    <span class="value"><b>{{ r.this }}</b> <span class="muted">week before {{ r.last }}</span>{% if r.breaking %} <span class="brk">{{ r.breaking }} breaking</span>{% endif %}</span></td></tr>
+  {% else %}<tr><td>No library had news this week.</td></tr>{% endfor %}</tbody></table>
+</section>{% endif %}
+{% if weeks %}<h2>Other weeks</h2><p class="links">{% for key, name in weeks %}<a href="/trends/{{ key }}">{{ name[0] | upper }}{{ name[1:] }}</a>{% endfor %}</p>{% endif %}
 {% endblock %}

@@ -13,13 +13,14 @@ from core.agent.stream import follow, response as stream_response
 from core.db import connect
 from radar.agent import inputs, runs
 from web import radar_samples
-from web.radar_nav import UPGRADE_MODES
 from web.radar_site import radar_only
 from web.security import client_ip, same_origin
 
 router = APIRouter(dependencies=[Depends(radar_only)])
 RUN_ID = re.compile(r"[0-9a-f]{16}")
 STREAM_SECONDS = 180
+STEPS = (("fetch_inputs", "Read the repo"), ("parse_deps", "Find libraries"), ("ground", "Match changes"), ("index_code", "Search the code"),
+         ("plan", "Plan"), ("investigate", "Investigate"), ("verify", "Verify"), ("report", "Write the fix"))
 
 
 class StartRun(BaseModel):
@@ -43,28 +44,39 @@ def _ip_hash(request: Request, conn) -> str:
 
 @router.get("/agent")
 def agent_page():
-    """The agent's page became the deep mode of the Upgrade check; the old address keeps working."""
-    return RedirectResponse("/upgrade?mode=deep", status_code=301)
+    """The agent's page is now the right half of Check my code; the old address keeps working."""
+    return RedirectResponse("/upgrade#repo", status_code=301)
+
+
+def _outcome(conn, run: dict) -> dict:
+    """One line about a finished run: which library, from which version to which, and how many lines would break."""
+    done = next((e["payload"] for e in reversed(runs.events(conn, run["id"])) if e["type"] == "result"), {})
+    path = next((p for p in done.get("paths") or [] if isinstance(p, dict)), {})
+    source = json.loads(run["input"])
+    return {"id": run["id"], "name": str(source.get("repo_url") or source.get("filename") or run["id"]).replace("https://github.com/", ""),
+            "library": str(path.get("package") or "").partition(":")[2], "used": path.get("used"), "latest": path.get("latest"),
+            "lines": len(done["verified"]) if "verified" in done else None, "cost": run["cost_usd"] or 0, "at": run["created_at"],
+            "seconds": seconds(run)}
+
+
+def seconds(run: dict) -> int | None:
+    return round(run["finished_at"] - run["created_at"]) if run.get("finished_at") and run.get("created_at") else None
 
 
 @router.get("/upgrade", response_class=HTMLResponse)
-def upgrade_page(request: Request, mode: str = "quick"):
-    """One page for both ways to check an upgrade: paste a file (quick, in the browser) or scan a repo (the agent)."""
+def upgrade_page(request: Request):
+    """Both ways to check your own code on one page: a file (read in the browser) and a repo (read by the agent)."""
     from web.app import render
-    mode = mode if mode in UPGRADE_MODES else "quick"
-    if mode == "quick":
-        return render(request, "radar_upgrade.html", mode=mode,
-                      samples=radar_samples.quick(request.app.state.radar_data.upgrade()["packages"]))
     conn = connect(request.app.state.settings.db_path)
     try:
         runs.ensure_schema(conn)
-        cfg = request.app.state.agent_config
+        cfg = runs.STORE.effective_config(conn, request.app.state.agent_config)
         available = cfg.enabled and runs.is_enabled(conn) and runs.day_spend(conn, time.time()) < cfg.daily_usd
-        showcases = [{**s, "input": json.loads(s["input"])} for s in runs.showcases(conn)]
+        recorded = [_outcome(conn, {**s, "finished_at": (runs.get_run(conn, s["id"]) or {}).get("finished_at")}) for s in runs.showcases(conn)]
     finally:
         conn.close()
-    return render(request, "radar_upgrade.html", mode=mode, showcases=showcases, available=available,
-                  samples=radar_samples.DEEP)
+    return render(request, "radar_upgrade.html", recorded=recorded, available=available, cfg=cfg, keep_days=runs.KEEP_DAYS,
+                  files=radar_samples.quick(request.app.state.radar_data.upgrade()["packages"]), repos=radar_samples.REPOS)
 
 
 @router.post("/api/agent/runs")
@@ -129,7 +141,9 @@ def all_events(run_id: str, conn=Depends(_db)):
 def run_page(run_id: str, request: Request, conn=Depends(_db)):
     from web.app import render
     run = _run_or_404(conn, run_id)
-    response = render(request, "radar_agent_run.html", run=run)
+    live = run["status"] in ("queued", "running")
+    response = render(request, "radar_agent_run.html", run=run, live=live, steps=STEPS, seconds=None if live else seconds(run),
+                      name=str(run["input"].get("repo_url") or run["input"].get("filename") or "pasted file").replace("https://github.com/", ""))
     response.headers["X-Robots-Tag"] = "noindex"
     return response
 

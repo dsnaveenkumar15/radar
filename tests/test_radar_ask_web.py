@@ -181,3 +181,12 @@ def test_ask_uses_the_hosted_model_only_under_its_own_daily_cap(tmp_path, monkey
     backend(prompt, {})                                    # 0.004 spent: still under 0.005
     with pytest.raises(QuotaDeferred):
         backend(prompt, {})                                # 0.008 spent: closed for the day, whatever the batch cap is
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_ask_page_groups_changes_by_release():
+    script = ("const m = require('./web/static/radar-ask.js'), c = (p, v, n) => ({text: 't', cites: [], change: {package: p, version: v, name: n}});"
+              "console.log(JSON.stringify(m.grouped([c('pypi:a', '2', 'x'), c('pypi:a', '2', 'y'), {text: 'no change', cites: []}, c('pypi:a', '1', 'z')])"
+              ".map(g => g.map(x => x.version + x.name))))")
+    out = subprocess.run([shutil.which("node"), "-e", script], cwd=Path(__file__).resolve().parent.parent, capture_output=True, text=True, check=True).stdout
+    assert json.loads(out) == [["2x", "2y"], ["1z"]]

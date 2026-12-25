@@ -12,13 +12,14 @@ Last reviewed: 2026-10-09.
 
 | Feature | Where | How |
 |---|---|---|
-| Daily digest | `/`, `/digests/<date>`, `/archive`, `/c/<date>/<cluster>` | Releases, API changes and advisories of tracked AI libraries, clustered and ranked by code; a model writes short notes |
+| Libraries | `/`, `/library/<pypi or npm>/<name>` | The libraries Radar follows, sorted by what breaks for the version you pick, and every change between two versions; `web/radar_board.py` reads `upgrade.json`, no model |
+| Daily digest | `/digest`, `/digests/<date>`, `/archive`, `/c/<date>/<cluster>` | Releases, API changes and advisories of tracked AI libraries, clustered and ranked by code; a model writes short notes |
 | Sources | `/sources` | Source health, the public signal formula, what is validated |
 | Feed | `/feed.xml`; Subscribe box on `/sources` (`/feed` redirects there) | Every cluster of the last 14 digests for feed readers |
 | Ask Radar | `/ask` | "What broke in X" and "CVEs in X" answered from data with no model; other questions search the archive and a local model answers, every sentence cited |
-| Upgrade check, quick | `/upgrade` | A pasted dependency file is read in the browser and compared with Radar's API changes; nothing is sent |
+| Check my code: my file | `/upgrade` | A pasted dependency file is read in the browser and compared with Radar's API changes; nothing is sent |
 | Trends | `/trends` | Weekly counts per entity plus one validated model note |
-| Upgrade check, scan my repo (the upgrade agent) | `/upgrade?mode=deep` (`/agent` redirects there) | Finds code in a public repository that breaks when the tracked libraries are upgraded (section 4) |
+| Check my code: my GitHub repo (the upgrade agent) | `/upgrade#repo` (`/agent` redirects there) | Finds code in a public repository that breaks when the tracked libraries are upgraded (section 4) |
 
 The rule that runs through all of it: **models explain, code decides.** Impact, signal and every number come from
 code; a model sentence is kept only when it cites real items.
@@ -139,7 +140,7 @@ private result link.
 | Runaway model spend | Per-run budget before every call; daily caps; weekly brake; stop-all; the key's own weekly limit |
 | Admin takeover | `/admin` 404 without a 16+ character password; rate-limited, constant-time, same-origin |
 | Prompt injection from release notes or repositories | Untrusted text fenced and labelled; schema-checked output; citation and quote checks in code |
-| Visitor privacy | "My stack" and "since last visit" live in the browser only; `/upgrade` never uploads the file |
+| Visitor privacy | The picked versions and the libraries from a checked file live in the browser only; `/upgrade` never uploads the file |
 | Container breakout | Non-root, read-only web filesystem, no capabilities, `no-new-privileges`, CPU and memory limits |
 | Leaked secrets | `.env` / `batch.env` on the server only (mode 600); GitHub token fine-grained, public read only |
 
@@ -236,7 +237,7 @@ off. Runs that started before continue to their limits.
 
 1. Open `https://radar.naveenlabs.tech/admin` and log in.
 2. Push "Turn live runs off".
-3. Open `https://radar.naveenlabs.tech/upgrade?mode=deep`. Make sure that it shows "Live runs are paused".
+3. Open `https://radar.naveenlabs.tech/upgrade`. Make sure that it shows "Live runs are paused".
 
 To keep the agent off after a restart, also set `AGENT_ENABLED=0` in `/opt/radar/.env`. Then do this command:
 

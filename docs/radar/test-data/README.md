@@ -1,6 +1,6 @@
 # Radar test data
 
-Sample inputs for Upgrade check and Ask. Every one is also a **Try a sample** button on the page itself, so a demo does not
+Sample inputs for Check my code and Ask. Every one is also a **Try a sample** button on the page itself, so a demo does not
 need this file: one click fills the form and says what to expect; you press the button. The dependency files live in
 [`radar/samples/`](../../../radar/samples/) (the app serves them from there, so there is one copy); the buttons are in
 `web/radar_samples.py`.
@@ -9,9 +9,9 @@ need this file: one click fills the form and says what to expect; you press the 
 
 Results below are what the live site showed on 2026-12-16. Radar's data grows with every new release, so the counts will drift. The shape stays the same.
 
-## 1. Quick check (a file, read in your browser, no model, free)
+## 1. My file (a file, read in your browser, no model, free)
 
-Click a sample (or choose a file, or paste its text) and press "Check my stack". Paths are under `radar/samples/`.
+Click a sample (or choose a file, or paste its text) and press "Check my file". Paths are under `radar/samples/`.
 
 | File | What to expect |
 |---|---|
@@ -28,9 +28,9 @@ Two one-line checks worth pasting in the box:
 
 Those two show the honest limits: Radar says what it does not cover.
 
-## 2. Scan my repo (a public GitHub repo, small model, costs a few cents)
+## 2. My GitHub repo (a public GitHub repo, small model, costs a few cents)
 
-Limits: $0.05 per run, 3 runs a day per visitor. Paste a repo URL on the "Scan my repo" tab.
+Limits: $0.05 per run, 3 runs a day per visitor. Paste a repo URL under "My GitHub repo".
 
 The best repos for a demo are our own three small apps, because their result was recorded. A new run can differ: Radar's
 data grows and a model decides.

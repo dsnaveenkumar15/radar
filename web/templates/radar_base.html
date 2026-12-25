@@ -1,3 +1,6 @@
 {% extends "base.html" %}
 {% block head %}<link rel="alternate" type="application/rss+xml" title="Radar" href="/feed.xml">{% block radar_head %}{% endblock %}{% endblock %}
-{% block nav %}<nav class="subnav" aria-label="Radar">{% for href, label, here in radar_nav(request.url.path, mode | default(none)).main %}<a href="{{ href }}"{% if here %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% endblock %}
+{% block nav %}<nav class="subnav" aria-label="Radar">{% for href, label, here in radar_nav(request.url.path).main %}<a href="{{ href }}"{% if here %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% endblock %}
+{% block hero %}<div class="band"><div class="band-in">{% block band %}<h1>{% block heading %}{% endblock %}</h1>
+  <p class="lead">{% block lead %}{% endblock %}</p>
+  {% include "radar_switch.html" %}{% endblock %}</div></div>{% endblock %}

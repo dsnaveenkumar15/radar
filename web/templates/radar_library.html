@@ -1,0 +1,29 @@
+{% extends "radar_base.html" %}
+{% import "radar_macros.html" as m %}
+{% block title %}{{ lib.package }} {{ c.from }} to {{ c.to }} · {{ meta.name }}{% endblock %}
+{% block heading %}{{ lib.package }}{% if lib.language == "JavaScript" %} for JavaScript{% endif %}{% endblock %}
+{% block lead %}Everything that was removed or changed between two versions of the {{ lib.language }} package.{% endblock %}
+{% block content %}
+<form class="pan compare" method="get" id="compare-form">
+  <label>Your version<select name="from" id="from">{% for v in c.choices %}<option{% if v == c.from %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Compare with<select name="to" id="to">{% for v in c.choices %}<option{% if v == c.to %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <label class="grow">Search for a name that your code uses<input type="search" name="q" value="{{ c.query }}" maxlength="200" autocomplete="off" spellcheck="false"></label>
+  <button type="submit">Compare</button>
+</form>
+{% if c.asked and not c.exact %}<p class="notice">Radar has no data for version {{ c.asked }}. This list starts at {{ c.from }}, so it can include changes you already have.</p>{% endif %}
+<h2 class="count">{% if c.query %}{{ m.plural(c.found, "name") }} with "{{ c.query }}"{% else %}{{ m.plural(c.total, "breaking change") }} from {{ c.from }} to {{ c.to }}{% endif %}</h2>
+{% if c.advisories %}<section class="pan"><h2>Security problems in {{ c.from }}</h2>
+  <ul class="changes">{% for a in c.advisories %}<li><b class="sec">{{ (a.severity or "unknown") | capitalize }}</b>: {{ a.summary or a.id }} <a href="https://osv.dev/vulnerability/{{ a.id }}" rel="nofollow noopener">{{ a.id }}</a> <span class="muted">{% if a.goes %}Fixed in {{ c.to }}{% else %}Still open in {{ c.to }}{% endif %}</span></li>{% endfor %}</ul></section>{% endif %}
+{% for r in c.releases %}
+<details class="item{% if r.count or c.query %} breaking{% endif %} release"{% if loop.first or c.query %} open{% endif %}>
+  <summary>{{ r.version }} <span>{% if c.query %}{{ r.changes | length }} found{% elif r.count %}{{ m.plural(r.count, "breaking change") }}{% else %}{{ r.deprecations | length }} going away later{% endif %}</span></summary>
+  {% if r.changes %}{{ m.names(r.changes) }}{% endif %}
+  {% if r.unlisted %}<p class="muted">{{ r.unlisted }} more are not listed.</p>{% endif %}
+  {% if r.deprecations %}<h3>Still works, but goes away later</h3>{{ m.names(r.deprecations) }}{% endif %}
+  {% for x in r.code %}<div class="two"><div><h3>Before</h3><pre><code>{{ x.before }}</code></pre></div><div><h3>After</h3><pre><code>{{ x.after }}</code></pre></div></div>{% endfor %}
+</details>
+{% else %}<p class="pan">{% if c.query %}No removed or changed name contains "{{ c.query }}" between these versions.{% elif c.from == c.to %}Both versions are the same. Pick an older one to see what changed.{% else %}No name or parameter was removed between these versions.{% endif %}</p>
+{% endfor %}
+<p class="muted">Radar reads the public names and parameters from the code of each release. It does not see a change in behaviour that keeps the same names.</p>
+<script src="/static/radar-library.js"></script>
+{% endblock %}

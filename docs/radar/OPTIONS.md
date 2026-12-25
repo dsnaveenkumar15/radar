@@ -1,7 +1,7 @@
 # Radar options guide
 
 What every page and option in Radar does, what it costs and where it lives in the code. Numbers are from the code and
-the live site on 2026-12-16.
+the site as rebuilt on 2026-12-25.
 
 ## The one-line answer
 
@@ -13,35 +13,42 @@ changes from each release's code and **never runs your app or your tests**.
 
 | Entry | Address | Use it to |
 |---|---|---|
-| Digest | `/` (with a switch: Latest, Past digests, Trends) | See what changed today, in past days, and week over week |
-| Upgrade check | `/upgrade` (switch: Quick check, Scan my repo) | Find what breaks in your own dependencies |
+| Libraries | `/` | See the libraries Radar follows and what breaks for the version you use |
+| Check my code | `/upgrade` (My file and My GitHub repo, side by side) | Find what breaks in your own dependencies |
+| Digest | `/digest` (with a switch: Latest, Past digests, Trends) | See what changed today, in past days, and week over week |
 | Ask | `/ask` | Ask a question; answers come only from what Radar has collected |
-| Sources | `/sources` | See where data comes from, how healthy each source is, how items are scored, and subscribe |
+| Sources | `/sources` | See where data comes from, how healthy each source is, how items are scored, and get the feed or MCP address |
 
-Old addresses still work: `/archive`, `/trends`, `/agent` (redirects to `/upgrade?mode=deep`), `/feed` (redirects to `/sources`).
+Old addresses still work: `/archive`, `/trends`, `/agent` (redirects to `/upgrade#repo`), `/feed` (redirects to `/sources`).
+
+## Libraries (`/`)
+
+- **Two groups:** "Needs work" (something breaks, or your version has a security advisory) and "Clear to update". Each strip shows
+  the library, your version, the latest one, and the number of breaking changes and security problems between them.
+- **Your version:** pick it in the strip; the strip moves to the right group at once. Before you pick, it is an example: five
+  releases behind the latest. "Remember my versions" keeps them in this browser only.
+- **The radar:** each dot is one library. Closer to the centre means more can break. Amber breaks, red ring is security.
+- **One library (`/library/pypi/mcp`):** every name removed or changed between any two versions, by release, with a search for a
+  name your code uses, before and after code where Radar has it, and the security problems of your version.
+- **How a change is counted:** one function that disappears from three import paths is one change.
 
 ## Digest
 
-- **Latest (`/`):** today's digest. Each item is a cluster of related items from many sources, tagged by impact:
-  **Break** (a breaking change), **Minor**, or an advisory marker. A **Sweep** panel lists every tracked package with
-  the number of breaking changes from the version Radar first saw to the latest, and advisories on the latest release.
-  A search box sends your question to Ask.
+- **Latest (`/digest`):** today's digest: the important items first, then the latest breaking changes of earlier days when today has
+  none, then the smaller updates folded. One tick shows only news about your libraries (from a file you checked) or the ones
+  Radar follows.
 - **Cluster page (`/c/<date>/<id>`):** one item in detail: the action to take, migration effort, which libraries it
   affects, what the release notes say, a before and after code example, the computed facts (breaking API changes,
   deprecations), the cited sources, and **Report an error** (limited to 5 a minute).
 - **Unsynthesized** label: the written summary for that item is missing (a model's note failed the checks), so what you
   see is computed facts and sources only. The digest still ships on time.
-- **Past digests (`/archive`):** one row per day with four columns. **Status** is *full* when at least 80% of the official
-  sources were checked, otherwise *partial*. **Synthesis** is *complete* (every item has a written note), *partial* or
-  *unsynthesized*. Then the number of clusters and the number of breaking items. Each date opens that day's digest.
-- **Trends (`/trends`):** one page per week: how many clusters per tracked topic this week against last week, and how
-  many were breaking. A short commentary is written by a model from those counts and code removes any claim the counts do
-  not support. Patterns group repeated items (for example release cadence).
+- **Past digests (`/archive`):** a calendar with one cell per day. Amber means a breaking change, with the number for that day.
+- **Trends (`/trends`):** one page per week: how many updates each library had, the week before, and how many were breaking.
 - **How it is made:** collectors pull sources every few hours into SQLite; code clusters and scores; one model writes short
   notes under a $0.03 daily cap with schema and citation checks; publishing writes a new immutable, hashed release and flips
   the current pointer, so old digests are never rewritten.
 
-## Upgrade check: Quick check (`/upgrade`)
+## Check my code: My file (`/upgrade`)
 
 - **What you give it:** a dependency file, pasted or chosen from disk: `requirements.txt`, `package.json`,
   `package-lock.json`, `poetry.lock`, `uv.lock`, `Pipfile.lock` or `yarn.lock` (v1). `pnpm-lock.yaml` is not supported yet.
@@ -49,12 +56,11 @@ Old addresses still work: `/archive`, `/trends`, `/agent` (redirects to `/upgrad
 - **Where it runs:** in your browser. The file never leaves it and **no model is involved**. The page loads `upgrade.json`
   from the verified release and compares there.
 - **Honest limit:** packages Radar does not track are listed as such, never as safe. It cannot say which of your lines break.
-- **Button:** *Check my stack*.
+- **Button:** *Check my file*. The first page then shows your versions and only your libraries.
 
-## Upgrade check: Scan my repo (`/upgrade?mode=deep`)
+## Check my code: My GitHub repo (`/upgrade#repo`)
 
-- **Inputs:** a **public GitHub repository URL** (button *Run the agent*), or paste a dependency file (file name plus
-  contents). A pasted file has no code, so it lists the changes that apply to your versions but not which lines break.
+- **Inputs:** a **public GitHub repository URL** (button *Run the agent*). For a file without a repo, use *My file*.
 - **What the agent does (8 steps, a LangGraph graph):** fetch the repo, parse the dependencies, ground them against
   Radar's recorded API changes, index usage in your code (plain Python); then plan and investigate (models); then **code
   verifies every finding's quote against the real file**; then it writes the migration plan.
@@ -80,7 +86,7 @@ Old addresses still work: `/archive`, `/trends`, `/agent` (redirects to `/upgrad
 - **Signal score:** the public formula that ranks items, computed by code: tier 40 (full for official, 40% of it for
   community), corroboration 20 (more independent sources), velocity 20 (GitHub stars gained in 7 days, log scale), code 20
   (a code change is attached).
-- **What is checked before publishing,** the summary prompt version and the stack tags.
+- **What Radar checks before it publishes:** five plain rules, all in code.
 - **Subscribe:** `/feed.xml` for any RSS reader. It carries the last digests, newest first; each title starts with its
   impact (breaking, notable, minor) so the reader can filter.
 
@@ -94,21 +100,21 @@ Old addresses still work: `/archive`, `/trends`, `/agent` (redirects to `/upgrad
 ## Answers I can give safely
 
 - "Does Radar run my code?" No. It reads API changes between releases and matches your usage statically.
-- "Is the Quick check private?" Yes: your dependency file is read in your browser and never uploaded; no model is used.
+- "Is the file check private?" Yes: your dependency file is read in your browser and never uploaded; no model is used.
 - "Where does a model touch the data?" Digest notes, the trends commentary, open Ask questions and the upgrade agent's
   plan and investigation. Scores, verdicts and the verification of findings are code.
 - "What stops the model from inventing?" Schema checks and citation checks on notes; verbatim quote checks on agent
   findings; Ask removes any sentence that cannot cite an item.
-- "What does it cost?" Digest notes are capped at $0.03 a day; an agent run at about $0.05; the quick check and data
+- "What does it cost?" Digest notes are capped at $0.03 a day; an agent run at about $0.05; the file check and data
   questions cost nothing.
 
 ## Do not claim
 
 - That it tracks any library you like: it tracks 13 packages.
 - That "no findings" means safe to upgrade.
-- That the Quick check lets you pick a package and a version: it takes a dependency file.
+- That it sees every break: a change in behaviour that keeps the same names is not visible to it.
 
 ## Try it
 
-Upgrade check, Ask and the home page's search box each have a **Try a sample** row: one click fills the form and says what to
+Check my code (both halves) and Ask have a **Try a sample** row: one click fills the form and says what to
 expect. What each sample shows: `test-data/README.md` next to this file. (Built and deployed 2026-12-24.)

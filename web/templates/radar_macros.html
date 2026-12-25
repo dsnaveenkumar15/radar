@@ -1,0 +1,23 @@
+{% macro plural(n, word) %}{{ n }} {{ word }}{{ "" if n == 1 else "s" }}{% endmacro %}
+{% macro library_url(key) %}/library/{{ key | replace(":", "/", 1) }}{% endmacro %}
+{% macro copy(id, value, label) %}<div class="feed-box"><input type="text" id="{{ id }}" value="{{ value }}" readonly aria-label="{{ label }}"><button type="button" data-copy="{{ id }}">Copy</button></div>
+<p class="muted" id="{{ id | replace("-url", "-copied") }}" role="status" aria-live="polite"></p>{% endmacro %}
+{% macro names(changes) %}<ul class="changes">{% for c in changes %}<li><b title="{{ c.symbol }}">{{ c.name }}</b>{% if c.detail %}: {{ c.detail }}{% endif %}{% if c.paths > 1 %} <span class="muted">({{ c.paths }} import paths)</span>{% endif %}</li>{% endfor %}</ul>{% endmacro %}
+{% macro change_item(date, c) %}<div class="item breaking"><h3><a href="/c/{{ date }}/{{ c.id }}">{{ c.title }}</a></h3>
+  <p class="meta"><span>{{ date | longdate }}</span>{% if c.synthesis and c.synthesis.migration_effort %}<span>Effort: {{ c.synthesis.migration_effort }}</span>{% endif %}</p>
+  {% if c.synthesis %}<p>{{ c.synthesis.action | code }}</p>{% endif %}</div>{% endmacro %}
+{% macro strip(p) %}{% set s = p.state %}<article class="strip {{ s.kind }}" data-key="{{ p.key }}">
+  <div class="strip-top">
+    <h3><a href="{{ library_url(p.key) }}?from={{ s.version | urlencode }}">{{ p.name }}</a><small>{{ p.language }}<span class="narrow">, latest {{ p.latest }}</span></small></h3>
+    <label><span class="visually-hidden">Your version of {{ p.name }}, {{ p.language }}</span><select autocomplete="off">{% for v in p.versions | reverse %}<option{% if v == s.version %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <p class="latest"><small>Latest</small>{{ p.latest }}</p>
+    <p class="verdict"><b>{% if s.current and not s.advisories %}Up to date{% elif s.changes %}{{ s.changes }} breaking{% elif not s.advisories %}Nothing breaks{% endif %}</b><span class="sec">{% if s.advisories %}{{ s.advisories }} security{% endif %}</span></p>
+    <button type="button" class="more-toggle" aria-expanded="{{ "true" if caller else "false" }}" aria-label="Details for {{ p.name }}, {{ p.language }}"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m4 7 6 6 6-6"/></svg></button>
+  </div>
+  <div class="strip-more"{% if not caller %} hidden{% endif %}>
+    <p class="why">{% if s.changes %}These matter only if your code uses the names.{% elif s.current %}You have the latest version.{% else %}No name or parameter was removed since {{ s.version }}.{% endif %}</p>
+    <ul class="examples">{% for e in s.examples %}<li><b>{{ e.name }}</b>: {{ e.detail }} in {{ e.version }}</li>{% endfor %}</ul>
+    <p class="worst"{% if not s.advisories %} hidden{% endif %}><b class="sec">Security:</b> <span>{{ s.worst }}</span></p>
+    <p><a class="all" href="{{ library_url(p.key) }}?from={{ s.version | urlencode }}">See all changes</a></p>
+  </div>
+</article>{% endmacro %}

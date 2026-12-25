@@ -25,25 +25,24 @@ def test_empty_state(settings):
     assert r.status_code == 200 and "No weekly trends yet" in r.text
 
 
-def test_latest_week_shows_the_numbers_first_then_labelled_commentary(settings):
+def test_the_latest_week_shows_the_updates_for_each_library(settings):
     publish_trends(settings.data_root, week_doc(), NOW)
     html = client(settings).get("/trends").text
-    assert "2026-W40" in html and "LangGraph" in html and "CrewAI" in html
-    assert "Written by a model from the counts above" in html and "More clusters than last week." in html
-    assert 'href="/c/2026-09-28/c2"' in html and "Graph runtimes" in html
+    assert "The week of 28 September" in html and "LangGraph" in html and "CrewAI" in html and "week before" in html
+    assert "<rect width=" in html and "style=" not in html
 
 
-def test_unsynthesized_weeks_show_only_the_counts(settings):
+def test_weeks_without_a_written_part_show_the_same_counts(settings):
     publish_trends(settings.data_root, week_doc(synthesis="unsynthesized"), NOW)
     html = client(settings).get("/trends").text
-    assert "No commentary this week" in html and "LangGraph" in html and "Written by a model" not in html
+    assert "LangGraph" in html and "week before" in html
 
 
 def test_older_weeks_are_reachable_and_odd_weeks_are_404(settings):
     publish_trends(settings.data_root, week_doc("2026-W39"), NOW)
     publish_trends(settings.data_root, week_doc("2026-W40"), NOW + 1)
     c = client(settings)
-    assert c.get("/trends/2026-W39").status_code == 200 and "2026-W39" in c.get("/trends").text
+    assert c.get("/trends/2026-W39").status_code == 200 and 'href="/trends/2026-W39"' in c.get("/trends").text
     for path in ("/trends/2026-W99x", "/trends/nope", "/trends/2025-W01", "/trends/..%2Fx"):
         assert c.get(path).status_code == 404
 

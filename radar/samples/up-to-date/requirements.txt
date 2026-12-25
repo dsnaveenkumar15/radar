@@ -1,4 +1,4 @@
-# Latest versions on purpose. Quick check should find nothing to upgrade.
+# Latest versions on purpose. My file should find nothing to upgrade.
 anthropic==2.21.0
 openai==3.71.0
 langchain==1.7.0

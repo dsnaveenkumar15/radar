@@ -1,1 +1,1 @@
-{% set sub = radar_nav(request.url.path, mode | default(none)).sub %}{% if sub %}<nav class="switch" aria-label="{{ sub.label }}">{% for href, label, here in sub.links %}<a href="{{ href }}"{% if here %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% endif %}
+{% set sub = radar_nav(request.url.path).sub %}{% if sub %}<nav class="switch" aria-label="{{ sub.label }}">{% for href, label, here in sub.links %}<a href="{{ href }}"{% if here %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% endif %}

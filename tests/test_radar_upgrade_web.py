@@ -42,7 +42,7 @@ def test_upgrade_json_is_served_from_the_release_and_empty_when_there_is_none(se
 def test_the_page_has_the_form_the_script_and_a_privacy_note(settings):
     html = client(settings).get("/upgrade").text
     assert 'id="upgrade-form"' in html and 'id="deps"' in html and 'id="upgrade-result"' in html
-    assert '<script src="/static/radar-upgrade.js"></script>' in html and "never leaves your browser" in html
+    assert '<script src="/static/radar-upgrade.js?v=2"></script>' in html and "never leaves your browser" in html
     assert client(settings).get("/static/radar-upgrade.js").status_code == 200
     assert 'href="/upgrade"' in html
 
@@ -259,3 +259,12 @@ def test_a_pin_between_two_snapshots_says_the_report_may_include_older_changes()
         return node(f"m.buildReport({json.dumps(UPGRADE)}, {json.dumps(deps)})")[0]["notes"]
     assert any("between two versions" in n for n in notes("1.0.5"))
     assert not any("between two versions" in n for n in notes("1.1.0")) and not any("between two versions" in n for n in notes("0.4.0"))
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_a_checked_file_sets_the_versions_on_the_first_page_and_counts_a_change_once():
+    deps = [{"ecosystem": "pypi", "name": "libx", "version": "1.0.5", "exact": True}, {"ecosystem": "pypi", "name": "nope", "version": "1", "exact": True}]
+    data = json.loads(json.dumps(UPGRADE))
+    data["packages"]["pypi:libx"]["diffs"][0]["breaking"].append({"symbol": "libx.api.run", "detail": "removed"})       # the same function, second import path
+    rows, versions = node(f"(function () {{ const d = {json.dumps(data)}, r = m.buildReport(d, {json.dumps(deps)}); return [r, m.boardVersions(d, r)]; }})()")
+    assert versions == {"pypi:libx": "1.0.0"} and [r["changes"] for r in rows] == [1, 0]

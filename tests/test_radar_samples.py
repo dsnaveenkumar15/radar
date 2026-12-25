@@ -28,7 +28,7 @@ def client(tmp_path):
     return TestClient(create_app(make_settings(tmp_path)), base_url="http://radar.localhost")
 
 
-@pytest.mark.parametrize("path,samples", [("/upgrade", radar_samples.QUICK), ("/upgrade?mode=deep", radar_samples.DEEP), ("/ask", radar_samples.ASK)])
+@pytest.mark.parametrize("path,samples", [("/upgrade", radar_samples.QUICK + radar_samples.REPOS), ("/ask", radar_samples.ASK)])
 def test_each_page_offers_its_samples_and_every_field_they_fill_exists(tmp_path, path, samples):
     page = client(tmp_path).get(path).text
     shown = BUTTON.findall(page)
@@ -44,12 +44,6 @@ def test_the_up_to_date_sample_follows_radars_own_latest_versions():
     assert "anthropic==9.8.7\n" in deps["Up to date"] and "openai==3.71.0\n" in deps["Up to date"] and "mcp==2.3.0" in deps["Up to date"]
     assert [s for s in filled if s["label"] != "Up to date"] == [s for s in radar_samples.QUICK if s["label"] != "Up to date"]
     assert json.dumps(radar_samples.QUICK) == before
-
-
-def test_the_home_search_box_offers_the_same_questions():
-    template = (ROOT / "web/templates/radar_home.html").read_text(encoding="utf-8")
-    assert 'id="home-q"' in template and "radar_samples.html" in template and "radar-samples.js" in template
-    assert [s["fill"] for s in radar_samples.HOME] == [{"home-q": s["fill"]["ask-q"]} for s in radar_samples.ASK]
 
 
 @needs_node
@@ -73,22 +67,7 @@ def test_the_questions_take_the_route_they_promise():
 
 
 def test_every_repository_sample_is_an_address_the_agent_accepts():
-    for s in radar_samples.DEEP:
-        if s["fill"]["repo-url"]:
-            assert inputs.parse_repo_url(s["fill"]["repo-url"]) and s["fill"]["paste-text"] == ""
-
-
-def test_the_pasted_sample_calls_no_model():
-    from radar.agent.graph import run_graph
-    from tests.test_radar_agent_graph import ctx
-    fill, events = radar_samples.DEEP[-1]["fill"], []
-    api = {"packages": {"pypi:anthropic": {"versions": ["1.12.1", "2.0.0"], "latest": "2.0.0", "latest_symbols": [], "steps": [
-        {"from": "1.12.1", "to": "2.0.0", "breaking": [{"symbol": "anthropic.old", "change": "removed", "detail": "removed"}], "deprecations": []}]}}}
-    c = ctx({}, events)                                   # no scripted model: a model call would fail the run
-    c.api_changes, c.load_input = api, lambda: inputs.from_paste(fill["paste-name"], fill["paste-text"])
-    run_graph(c, "paste")
-    assert c.gateway.failures == 0 and "plan" not in [p["name"] for t, p in events if t == "node"]
-    assert any("anthropic: 1.12.1 -> 2.0.0" in p["text"] and "1 changes" in p["text"] for t, p in events if t == "info")
+    assert len(radar_samples.REPOS) == 3 and all(inputs.parse_repo_url(s["fill"]["repo-url"]) for s in radar_samples.REPOS)
 
 
 HARNESS = """
@@ -139,9 +118,11 @@ def test_recorded_runs_say_what_they_are(tmp_path):
     runs.ensure_schema(conn)
     rid = runs.create_run(conn, {"repo_url": "https://github.com/o/r"}, "repo", "x", 1_790_000_000.0, showcase=True)
     runs.add_usage(conn, rid, 0.0045, 100)
+    runs.add_event(conn, rid, "result", {"paths": [{"package": "pypi:mcp", "used": "1.0", "latest": "2.0"}], "verified": [{}, {}]}, 1_790_000_099.0)
     runs.finish(conn, rid, "done", {}, None, 1_790_000_100.0)
-    page = c.get("/upgrade?mode=deep").text
-    assert f'href="/agent/runs/{rid}">Play the run on o/r</a>' in page and "recorded 2026-09-21 · cost $0.0045" in page
+    page = c.get("/upgrade").text
+    assert f'href="/agent/runs/{rid}">o/r</a>' in page and "mcp 1.0 to 2.0. 2 lines would break" in page
+    assert "Recorded 2026-09-21" in page and "100 seconds" in page and "$0.0045" in page
 
 
 def test_the_mcp_note_shows_the_address_and_the_real_tool_names_only_when_switched_on(tmp_path, monkeypatch):

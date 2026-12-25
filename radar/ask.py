@@ -8,6 +8,7 @@ import sqlite3
 from pydantic import BaseModel, Field
 
 from core.llm import LLMError, Prompt, complete
+from radar.distinct import distinct
 from radar.embed import EmbedError, cosine, unpack
 from radar.versions import sort_key
 
@@ -121,7 +122,9 @@ def _breaking(conn, intent: dict) -> tuple[list[dict], str]:
             cite = {"id": f"diff:{package}:{r['from_version']}->{r['to_version']}", "url": None,
                     "title": f"{package} API diff {r['from_version']} to {r['to_version']}"}
             changes += [{"text": f"{package} {r['from_version']} to {r['to_version']}: {change['symbol']}: {change['detail']}.",
-                         "cites": [cite]} for change in json.loads(r["diff"])["breaking"]]
+                         "cites": [cite], "change": {"package": package, "version": r["to_version"], "name": change["name"],
+                                                     "detail": change["detail"]}}
+                        for change in distinct(json.loads(r["diff"])["breaking"])]
         sentences += changes[:room]
         if len(changes) > room:
             note += f" Showing the newest {room} of {len(changes)} changes in {package}."

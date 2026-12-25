@@ -1,5 +1,6 @@
 "use strict";
 (function () {
+  const names = typeof require === "function" ? require("./radar-distinct.js") : window.radarDistinct;
   const MAX_CHARS = 6000000;
   const MAX_DEPS = 5000;
 
@@ -229,7 +230,7 @@
       const eco = dep.ecosystem;
       const info = packages[eco + ":" + dep.name];
       const row = {name: dep.name, ecosystem: eco, pinned: dep.version, exact: dep.exact, tracked: Boolean(info), latest: null,
-                   status: "untracked", notes: [], breaking: [], deprecations: [], advisories: [], migrations: []};
+                   status: "untracked", notes: [], changes: 0, breaking: [], deprecations: [], advisories: [], migrations: []};
       if (!info || typeof info !== "object") { row.tracked = false; return row; }
       const versions = list(info.versions);
       const latest = typeof info.latest_stable === "string" ? info.latest_stable : null;
@@ -256,6 +257,7 @@
       const inWindow = function (to) { return cmp(eco, to, dep.version) > 0 && (!latest || cmp(eco, to, latest) <= 0); };
       for (const d of list(info.diffs)) {
         if (!d || !inWindow(d.to)) continue;
+        row.changes += names.changeCount(d);
         for (const c of list(d.breaking)) row.breaking.push({from: d.from, to: d.to, symbol: c.symbol, detail: c.detail});
         for (const c of list(d.deprecations)) row.deprecations.push({from: d.from, to: d.to, symbol: c.symbol, detail: c.detail});
         if (d.truncated) row.notes.push("Some changes between " + d.from + " and " + d.to + " are not listed.");
@@ -282,47 +284,124 @@
     });
   }
 
-  if (typeof module !== "undefined" && module.exports) module.exports = {parseDeps: parseDeps, cmp: cmp, buildReport: buildReport};
+  // The versions of the visitor's file as the first page can show them: the newest known version that is not newer.
+  function boardVersions(data, rows) {
+    const versions = {};
+    for (const row of rows) {
+      const info = data && data.packages ? data.packages[row.ecosystem + ":" + row.name] : null;
+      if (!info || !row.pinned) continue;
+      const known = list(info.versions).filter(function (v) { return cmp(row.ecosystem, v, row.pinned) <= 0; });
+      if (known.length) versions[row.ecosystem + ":" + row.name] = known[known.length - 1];
+    }
+    return versions;
+  }
+
+  if (typeof module !== "undefined" && module.exports) module.exports = {parseDeps: parseDeps, cmp: cmp, buildReport: buildReport, boardVersions: boardVersions};
   if (typeof document === "undefined") return;
 
   // ---------- page ----------
+  const SHOWN = 12;
   function el(tag, text, cls) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
     if (cls) node.className = cls;
     return node;
   }
+  function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+  function libraryUrl(row) { return "/library/" + row.ecosystem + "/" + row.name + "?from=" + encodeURIComponent(row.pinned); }
 
-  function renderRow(out, row) {
-    const box = el("section", undefined, "finding");
-    box.append(el("h3", row.name + " " + (row.pinned || "(no version)") + (row.latest ? " → " + row.latest : "")));
-    if (row.status === "untracked") { box.append(el("p", "Radar does not track this package, so nothing is known about it. That is not the same as safe.", "muted")); out.append(box); return; }
-    if (row.status === "nodata" || row.status === "newer") {
-      for (const note of row.notes) box.append(el("p", note, "muted"));
-      out.append(box);
-      return;
+  function details(title, nodes) {
+    const box = el("details");
+    box.append(el("summary", title), ...nodes);
+    return box;
+  }
+  function changeList(changes) {
+    const byRelease = new Map();
+    for (const c of changes.slice().reverse()) {
+      if (!byRelease.has(c.to)) byRelease.set(c.to, []);
+      byRelease.get(c.to).push(c);
     }
-    if (row.status === "unpinned") { box.append(el("p", "No version is pinned, so Radar cannot say what changes for you.", "muted")); out.append(box); return; }
-    box.append(el("p", row.status === "current" ? "At the latest version Radar knows." : row.breaking.length + " breaking change(s), " + row.deprecations.length + " deprecation(s), " + row.advisories.length + " advisory(ies).", "badge"));
-    for (const note of row.notes) box.append(el("p", note, "muted"));
-    const section = function (title, items, line) {
-      if (!items.length) return;
-      box.append(el("h4", title));
-      const ul = el("ul");
-      for (const it of items) ul.append(el("li", line(it), "mono"));
-      box.append(ul);
-    };
-    section("Breaking changes", row.breaking, function (c) { return c.from + " → " + c.to + " · " + c.symbol + " · " + c.detail; });
-    section("Deprecations", row.deprecations, function (c) { return c.from + " → " + c.to + " · " + c.symbol; });
-    section("Advisories", row.advisories, function (a) { return a.id + " (" + a.severity + ") " + a.state + (a.state === "unknown" ? " — check manually" : "") + (a.fixed_in.length ? " · fixed in " + a.fixed_in.join(", ") : "") + " · " + a.summary; });
-    if (row.migrations.length) {
-      box.append(el("h4", "Migrations"));
-      for (const m of row.migrations) {
-        box.append(el("p", m.title + " (" + m.from + " → " + m.to + ", " + m.language + ")", "muted"));
-        box.append(el("pre", "before:\n" + m.before + "\n\nafter:\n" + m.after));
+    const ul = el("ul", undefined, "changes");
+    let shown = 0;
+    for (const [version, found] of byRelease) {
+      for (const c of names.distinct(found.reverse())) {
+        if (shown === SHOWN) return ul;
+        shown += 1;
+        const li = el("li");
+        li.append(el("b", c.name), ": " + c.detail + " in " + version);
+        ul.append(li);
       }
     }
-    out.append(box);
+    return ul;
+  }
+
+  function renderRow(row) {
+    const kind = row.changes ? " breaking" : row.advisories.length ? " alert" : row.status === "current" || row.status === "behind" ? " clear" : "";
+    const box = el("article", undefined, "item" + kind), title = el("h3", row.name);
+    title.append(el("small", row.ecosystem === "npm" ? " JavaScript" : " Python"));
+    box.append(title);
+    const known = row.status === "current" || row.status === "behind";
+    if (known) {
+      const line = el("p"), parts = [];
+      if (row.changes) parts.push(plural(row.changes, "breaking change"));
+      if (row.advisories.length) parts.push(plural(row.advisories.length, "security problem"));
+      const step = row.status === "current" ? row.pinned + ". " : row.pinned + " to " + row.latest + ": ";
+      line.append(step, el("b", parts.join(", ") || (row.status === "current" ? "Up to date" : "nothing breaks")), ". ");
+      if (row.changes) {
+        const link = el("a", "See all changes");
+        link.href = libraryUrl(row);
+        line.append(link);
+      }
+      box.append(line);
+    } else if (row.status === "unpinned") {
+      box.append(el("p", "No version is pinned, so Radar cannot say what changes for you."));
+    }
+    for (const note of row.notes) box.append(el("p", note, "muted"));
+    if (row.breaking.length) {
+      const list = changeList(row.breaking), left = row.changes - list.childElementCount;
+      box.append(details("What breaks", left > 0 ? [list, el("p", "and " + left + " more.", "muted")] : [list]));
+    }
+    if (row.deprecations.length) box.append(details("Still works, but goes away later: " + row.deprecations.length, [changeList(row.deprecations)]));
+    if (row.advisories.length) {
+      const ul = el("ul", undefined, "changes");
+      for (const a of row.advisories) {
+        const li = el("li");
+        li.append(el("b", String(a.severity || "unknown"), "sec"), ": " + a.summary + " (" + a.id + ")" + (a.state === "unknown" ? ". Radar cannot tell if your version has it, check by hand" : "")
+          + (a.fixed_in.length ? ". Fixed in " + a.fixed_in.join(", ") : "") + ".");
+        ul.append(li);
+      }
+      box.append(details("Security", [ul]));
+    }
+    for (const m of row.migrations) box.append(details("Example fix for " + m.to, [el("h4", "Before"), el("pre", m.before), el("h4", "After"), el("pre", m.after)]));
+    return box;
+  }
+
+  function useOnFirstPage(data, rows) {
+    const versions = boardVersions(data, rows);
+    if (!Object.keys(versions).length) return null;
+    const button = el("button", "Show these versions on the first page"), box = el("p");
+    button.type = "button";
+    button.className = "btn-quiet";
+    button.addEventListener("click", function () {
+      try {
+        localStorage.setItem("radar:versions", JSON.stringify(versions));
+        localStorage.setItem("radar:mine", JSON.stringify(Object.keys(versions)));
+      } catch (e) {
+        box.replaceChildren("Your browser blocks storage, so the first page cannot remember these versions.");
+        return;
+      }
+      location.href = "/";
+    });
+    box.append(button, el("span", " They stay in this browser.", "muted"));
+    return box;
+  }
+
+  function untracked(rows) {
+    const box = el("article", undefined, "item"), shown = rows.slice(0, 40).map(function (r) { return r.name; }).join(", ");
+    box.append(el("h3", plural(rows.length, "package") + " not followed by Radar"),
+               el("p", shown + (rows.length > 40 ? " and " + (rows.length - 40) + " more" : "") + "."),
+               el("p", "Nothing is known about " + (rows.length === 1 ? "it" : "them") + ". That is not the same as safe.", "muted"));
+    return box;
   }
 
   const form = document.getElementById("upgrade-form");
@@ -357,9 +436,15 @@
       return;
     }
     const rows = buildReport(data, parsed.deps);
-    const weight = function (r) { return r.breaking.length * 100 + r.advisories.length * 10 + r.deprecations.length; };
-    rows.sort(function (a, b) { return weight(b) - weight(a); });
-    out.replaceChildren(el("p", cut + rows.length + " dependencies read" + (parsed.skipped ? ", " + parsed.skipped + " skipped (unpinned, URLs or includes)" : "") + ".", "muted"));
-    for (const row of rows.slice(0, 300)) renderRow(out, row);
+    const followed = rows.filter(function (r) { return r.status !== "untracked"; }), rest = rows.filter(function (r) { return r.status === "untracked"; });
+    followed.sort(function (a, b) { return b.changes - a.changes || b.advisories.length - a.advisories.length || b.deprecations.length - a.deprecations.length; });
+    const breaking = followed.filter(function (r) { return r.changes; }).length;
+    out.replaceChildren(el("h2", "Result for my file"),
+      el("p", cut + plural(rows.length, "package") + " read" + (parsed.skipped ? ", " + parsed.skipped + " skipped (no version, a link or an include)" : "") + ". "
+        + breaking + " with breaking changes, " + rest.length + " not followed by Radar."), ...followed.slice(0, 300).map(renderRow));
+    if (rest.length) out.append(untracked(rest));
+    const link = useOnFirstPage(data, followed);
+    if (link) out.append(link);
+    out.scrollIntoView({block: "nearest"});
   });
 })();

@@ -1,59 +1,29 @@
 {% extends "radar_base.html" %}
-{% block title %}{{ meta.name }} · {{ meta.tagline }}{% endblock %}
-{% block hero %}{% endblock %}
+{% import "radar_macros.html" as m %}
+{% block title %}{{ meta.name }}{% if board.data %} · {{ meta.tagline }}{% endif %}{% endblock %}
+{% block band %}<section class="hero-radar" aria-labelledby="hero-title">
+  <div class="scope" id="scope" aria-hidden="true"><svg viewBox="0 0 600 600"><defs><linearGradient id="beam" x1="0" x2="1"><stop stop-color="#F5A623" stop-opacity="0"/><stop offset="1" stop-color="#F5A623" stop-opacity=".6"/></linearGradient></defs>
+    <circle class="face f1" cx="300" cy="300" r="292"/><circle class="face f2" cx="300" cy="300" r="205"/><circle class="face f3" cx="300" cy="300" r="105"/><path class="axis" d="M8 300H592M300 8V592"/>
+    <g class="sweep"><path d="M300 300 300 8A292 292 0 0 0 93 93z" fill="url(#beam)"/><path class="arm" d="M300 300V10"/></g></svg></div>
+  <div class="hero-text"><h1 id="hero-title">{{ meta.headline }}</h1>
+    <p class="lead">{{ meta.lede }}</p>
+    <p class="actions"><a class="btn" href="{{ meta.action[1] }}">{{ meta.action[0] }}</a></p></div>
+</section>{% endblock %}
 {% block content %}
-<section class="radar-hero" aria-labelledby="hero-title">
-  <h1 id="hero-title">{{ meta.headline }}</h1>
-  <p>{{ meta.lede }}</p>
-  <p class="live">{% if dash.fresh.live %}&#9679; Live{% elif dash.fresh.days is not none %}Last digest {{ dash.fresh.days }} day{{ "s" if dash.fresh.days != 1 }} ago{% else %}Digest date unknown{% endif %}{% if dash.packages %} · {{ dash.packages | length }} packages tracked{% endif %} · digest {{ d.date }}</p>
-</section>
-{% include "radar_switch.html" %}
-<form class="home-ask" action="/ask" method="get" role="search"><label for="home-q">Ask Radar</label><input id="home-q" type="text" name="q" maxlength="300" placeholder="what broke in mcp since 2.0?" required><button type="submit">Ask</button></form>
-{% include "radar_samples.html" %}
-<div class="dash">
-  <section class="cell cell-digest" aria-labelledby="h-digest">
-    <h2 class="cell-h" id="h-digest"><svg class="ic" aria-hidden="true"><use href="/static/themes/radar/icons.svg#i-digest"/></svg>Today's digest · {{ d.date }}<a href="#digest">Full digest</a></h2>
-    {% for t in dash.ticker %}<p class="tick"><span class="sig sig-{{ t.impact }}">{{ t.glyph }} {{ t.label }}</span><a href="#{{ t.id }}" title="{{ t.title }}">{{ t.title }}</a></p>
-    {% else %}<p class="muted">Nothing cleared the bar this night.</p>{% endfor %}
-  </section>
-  {% if dash.sweep %}
-  <section class="cell cell-sweep" aria-labelledby="h-sweep">
-    <h2 class="cell-h" id="h-sweep"><svg class="ic" aria-hidden="true"><use href="/static/themes/radar/icons.svg#i-sweep"/></svg>Sweep · tracked packages</h2>
-    <svg class="sweep" viewBox="0 0 240 240" role="img" aria-label="Tracked packages placed by how urgent their changes are; nearer the centre is more urgent">
-      <circle class="ring" cx="120" cy="120" r="108"/><circle class="ring" cx="120" cy="120" r="72"/><circle class="ring" cx="120" cy="120" r="36"/>
-      <path class="axis" d="M12 120H228M120 12V228"/>
-      <path class="arm" d="M120 120 L120 12 A108 108 0 0 1 213.5 66 Z"/>
-      {% for p in dash.sweep %}<circle class="pt pt-{{ p.level }}" cx="{{ p.x }}" cy="{{ p.y }}" r="5"><title>{{ p.label }}: {{ p.note }}</title></circle>{% endfor %}
-    </svg>
-    <p class="legend"><span class="sig sig-breaking">&#9650; breaking</span><span class="sig sig-notable">&#9670; advisory on latest</span><span class="sig sig-ok">&#9679; clear</span></p>
-  </section>
-  {% endif %}
-  <section class="cell cell-agent" aria-labelledby="h-agent">
-    <h2 class="cell-h" id="h-agent"><svg class="ic" aria-hidden="true"><use href="/static/themes/radar/icons.svg#i-agent"/></svg>Upgrade agent<a href="/upgrade?mode=deep">Open</a></h2>
-    <p>Point it at a public repository. It finds the lines that break when you upgrade, checks each one against your code, and writes the fix.</p>
-    <p class="actions"><a class="btn" href="/upgrade?mode=deep">Run the agent</a><a class="btn btn-quiet" href="/upgrade">Check a dependency file</a></p>
-    {% if dash.runs %}<ul class="runs">{% for r in dash.runs %}<li><a href="/agent/runs/{{ r.id }}">{{ r.repo }}</a><span class="muted">${{ "%.4f" | format(r.cost) }}</span></li>{% endfor %}</ul>{% endif %}
-  </section>
-  {% if dash.activity %}
-  <section class="cell cell-activity" aria-labelledby="h-activity">
-    <h2 class="cell-h" id="h-activity"><svg class="ic" aria-hidden="true"><use href="/static/themes/radar/icons.svg#i-activity"/></svg>Last {{ dash.activity | length }} digests<a href="/archive">Archive</a></h2>
-    <svg class="activity" viewBox="0 0 {{ dash.activity | length * 20 }} 56" role="img" aria-label="Updates per digest, breaking ones highlighted">
-      {% for b in dash.activity %}<rect class="b-total" x="{{ b.x }}" y="{{ b.y_total }}" width="14" height="{{ b.h_total }}"><title>{{ b.date }}: {{ b.clusters }} updates, {{ b.breaking }} breaking</title></rect><rect class="b-break" x="{{ b.x }}" y="{{ b.y_break }}" width="14" height="{{ b.h_break }}"/>{% endfor %}
-    </svg>
-    <p class="activity-cap"><span>{{ dash.activity[0].date }}</span><span>{{ dash.activity[-1].date }}</span></p>
-  </section>
-  {% endif %}
-  {% if dash.packages %}
-  <section class="cell cell-packages" aria-labelledby="h-packages">
-    <h2 class="cell-h" id="h-packages"><svg class="ic" aria-hidden="true"><use href="/static/themes/radar/icons.svg#i-packages"/></svg>Tracked packages<a href="/upgrade">Check yours</a></h2>
-    <table class="pkg">
-      <thead><tr><th>Package</th><th>Latest</th><th class="num">Breaking</th><th class="num">Advisories on latest</th><th>Versions compared</th></tr></thead>
-      <tbody>{% for p in dash.packages %}<tr><td><span class="sig sig-{{ 'breaking' if p.level == 'break' else ('notable' if p.level == 'cve' else 'ok') }}">{{ ('&#9650;' if p.level == 'break' else ('&#9670;' if p.level == 'cve' else '&#9679;')) | safe }}</span> {{ p.key }}</td><td>{{ p.latest }}</td><td class="num">{{ p.breaking }}</td><td class="num">{{ p.advisories }}</td><td class="muted">{{ p.span }}</td></tr>{% endfor %}</tbody>
-    </table>
-  </section>
-  {% endif %}
+{% if board.data %}
+<div class="board-head"><p id="board-note" role="status">The versions below are an example: {{ behind }} releases behind the latest. Pick yours.</p>
+  <label class="tick" id="remember-box" hidden><input type="checkbox" id="remember" autocomplete="off"> Remember my versions in this browser</label></div>
+<div class="board" id="board">
+  <section aria-labelledby="h-work"><h2 id="h-work">Needs work <span id="n-work">{{ board.work | length }}</span></h2>
+    <div id="bay-work">{% for p in board.work %}{% if loop.first %}{% call m.strip(p) %}{% endcall %}{% else %}{{ m.strip(p) }}{% endif %}{% endfor %}</div></section>
+  <section aria-labelledby="h-clear"><h2 id="h-clear">Clear to update <span id="n-clear">{{ board["clear"] | length }}</span></h2>
+    <div id="bay-clear">{% for p in board["clear"] %}{{ m.strip(p) }}{% endfor %}</div></section>
 </div>
-<h2 class="section-title" id="digest">Latest digest, {{ d.date }}</h2>
-{% include "radar_digest_feed.html" %}
-<script src="/static/radar-samples.js"></script>
+<script type="application/json" id="board-data">{{ board.data | tojson }}</script>
+<script src="/static/radar-home.js"></script>
+{% else %}
+<section class="steps" aria-label="How Radar works"><ol>{% for title, text in meta.steps %}<li><h2>{{ title }}</h2><p>{{ text }}</p></li>{% endfor %}</ol></section>
+<p class="muted">No library data yet. Radar writes it overnight (IST).</p>
+{% endif %}
+{% if d %}<section class="today"><p><b>Digest for {{ d.date | longdate }}:</b> {% if top %}{% if top.impact == "minor" %}nothing important. The top item is {% endif %}<a href="/c/{{ d.date }}/{{ top.id }}">{{ top.title }}</a>{% if top.impact != "minor" %} ({{ top.impact }}){% endif %}.{% else %}nothing new that day.{% endif %}</p><p><a href="/digest">Read the digest</a></p></section>{% endif %}
 {% endblock %}

@@ -1,4 +1,4 @@
-"""Radar's menu has four entries; the pages behind the old tabs are reached from them."""
+"""Radar's menu has five entries; the pages behind the old tabs are reached from them."""
 import json
 import re
 import shutil
@@ -33,97 +33,75 @@ def published(settings):
     return settings
 
 
-def test_the_menu_has_four_entries():
-    assert [(href, label) for href, label, _ in nav("/", None)["main"]] == [
-        ("/", "Digest"), ("/upgrade", "Upgrade check"), ("/ask", "Ask"), ("/sources", "Sources")]
+def test_the_menu_has_five_entries():
+    assert [(href, label) for href, label, _ in nav("/")["main"]] == [
+        ("/", "Libraries"), ("/upgrade", "Check my code"), ("/digest", "Digest"), ("/ask", "Ask"), ("/sources", "Sources")]
 
 
 @pytest.mark.parametrize("path, entry", [
-    ("/", "Digest"), ("/archive", "Digest"), ("/trends", "Digest"), ("/trends/2026-W39", "Digest"),
-    ("/digests/2026-10-02", "Digest"), ("/c/2026-10-02/c1", "Digest"),
-    ("/upgrade", "Upgrade check"), ("/agent/runs/0123456789abcdef", "Upgrade check"),
+    ("/", "Libraries"), ("/library/pypi/mcp", "Libraries"), ("/digest", "Digest"), ("/archive", "Digest"), ("/trends", "Digest"),
+    ("/trends/2026-W39", "Digest"), ("/digests/2026-10-02", "Digest"), ("/c/2026-10-02/c1", "Digest"),
+    ("/upgrade", "Check my code"), ("/agent/runs/0123456789abcdef", "Check my code"),
     ("/ask", "Ask"), ("/sources", "Sources"),
 ])
 def test_exactly_one_menu_entry_is_current(path, entry):
-    current = [label for _, label, here in nav(path, None)["main"] if here]
-    assert current == [entry]
+    assert [label for _, label, here in nav(path)["main"] if here] == [entry]
 
 
 def test_a_path_that_only_starts_like_an_entry_is_not_current():
-    assert [label for _, label, here in nav("/askew", None)["main"] if here] == []
+    assert [label for _, label, here in nav("/askew")["main"] if here] == []
 
 
-def test_the_digest_area_has_a_latest_past_trends_switch():
-    sub = nav("/archive", None)["sub"]
+def test_only_the_digest_has_a_switch():
+    sub = nav("/archive")["sub"]
     assert sub["label"] == "Digest views"
-    assert [(href, label, here) for href, label, here in sub["links"]] == [
-        ("/", "Latest", False), ("/archive", "Past digests", True), ("/trends", "Trends", False)]
-    assert [here for _, _, here in nav("/", None)["sub"]["links"]] == [True, False, False]
-    assert [here for _, _, here in nav("/trends/2026-W39", None)["sub"]["links"]] == [False, False, True]
+    assert sub["links"] == [("/digest", "Latest", False), ("/archive", "Past digests", True), ("/trends", "Trends", False)]
+    assert [here for _, _, here in nav("/digest")["sub"]["links"]] == [True, False, False]
+    assert [here for _, _, here in nav("/trends/2026-W39")["sub"]["links"]] == [False, False, True]
+    assert all(nav(path)["sub"] is None for path in ("/", "/upgrade", "/ask", "/sources", "/library/pypi/mcp"))
 
 
 def test_a_single_digest_or_cluster_is_under_past_digests():
-    assert [here for _, _, here in nav("/digests/2026-10-02", None)["sub"]["links"]] == [False, True, False]
-    assert [here for _, _, here in nav("/c/2026-10-02/c1", None)["sub"]["links"]] == [False, True, False]
+    for path in ("/digests/2026-10-02", "/c/2026-10-02/c1"):
+        assert [here for _, _, here in nav(path)["sub"]["links"]] == [False, True, False]
 
 
-def test_the_upgrade_check_switches_between_quick_and_deep():
-    quick, deep = nav("/upgrade", "quick")["sub"], nav("/upgrade", "deep")["sub"]
-    assert quick["label"] == "Upgrade check mode"
-    assert quick["links"] == [("/upgrade", "Quick check", True), ("/upgrade?mode=deep", "Scan my repo", False)]
-    assert deep["links"] == [("/upgrade", "Quick check", False), ("/upgrade?mode=deep", "Scan my repo", True)]
-
-
-def test_ask_and_sources_have_no_switch():
-    assert nav("/ask", None)["sub"] is None and nav("/sources", None)["sub"] is None
-
-
-def test_pages_render_the_four_entry_menu_with_the_right_one_current(published):
+def test_pages_render_the_menu_with_the_right_entry_current(published):
     c = client(published)
-    for path, entry in [("/", "Digest"), ("/archive", "Digest"), ("/trends", "Digest"), ("/upgrade", "Upgrade check"),
+    for path, entry in [("/", "Libraries"), ("/digest", "Digest"), ("/archive", "Digest"), ("/trends", "Digest"), ("/upgrade", "Check my code"),
                         ("/ask", "Ask"), ("/sources", "Sources")]:
-        html = c.get(path).text
-        links = main_links(html)
-        assert [label for _, label, _ in links] == ["Digest", "Upgrade check", "Ask", "Sources"], path
+        links = main_links(c.get(path).text)
+        assert [label for _, label, _ in links] == ["Libraries", "Check my code", "Digest", "Ask", "Sources"], path
         assert [label for _, label, here in links if here] == [entry], path
-        for old in ("Archive<", "Trends<", ">Agent<", ">RSS<", "Check dependencies"):
-            assert old not in re.search(r'<nav class="subnav".*?</nav>', html, re.S).group(0), (path, old)
 
 
 def test_digest_pages_carry_the_latest_past_trends_switch(published):
     c = client(published)
-    for path, here in [("/", "Latest"), ("/archive", "Past digests"), ("/trends", "Trends")]:
+    for path, here in [("/digest", "Latest"), ("/archive", "Past digests"), ("/trends", "Trends")]:
         links = switch_links(c.get(path).text)
         assert [label for _, label, _ in links] == ["Latest", "Past digests", "Trends"], path
         assert [label for _, label, current in links if current] == [here], path
 
 
-def test_old_agent_address_goes_to_the_deep_mode_of_the_upgrade_check(published):
+def test_the_digest_page_works_before_the_first_digest(settings):  # noqa: F811
+    r = client(settings).get("/digest")
+    assert r.status_code == 200 and "No digest" in r.text
+
+
+def test_old_agent_address_goes_to_the_repo_half_of_check_my_code(published):
     r = client(published).get("/agent", follow_redirects=False)
-    assert r.status_code == 301 and r.headers["location"] == "/upgrade?mode=deep"
+    assert r.status_code == 301 and r.headers["location"] == "/upgrade#repo"
 
 
-def test_the_quick_mode_has_the_paste_form_and_no_agent_form(published):
-    html = client(published).get("/upgrade").text
-    assert 'id="upgrade-form"' in html and 'id="agent-form"' not in html
-    assert 'src="/static/radar-upgrade.js' in html and "radar-agent.js" not in html
-    assert [(l, c) for _, l, c in switch_links(html)] == [("Quick check", True), ("Scan my repo", False)]
+@pytest.mark.parametrize("address", ["/upgrade", "/upgrade?mode=deep", "/upgrade?mode=nope"])
+def test_file_and_repo_are_on_one_page_and_old_links_still_open_it(published, address):
+    html = client(published).get(address).text
+    assert 'id="upgrade-form"' in html and 'id="agent-form"' in html and 'id="repo"' in html and switch_links(html) == []
+    assert 'src="/static/radar-upgrade.js' in html and 'src="/static/radar-agent.js' in html
+    assert html.index("radar-distinct.js") < html.index("radar-upgrade.js")                       # the script needs it first
 
 
-def test_the_deep_mode_has_the_agent_form_and_recorded_runs(published):
-    html = client(published).get("/upgrade?mode=deep").text
-    assert 'id="agent-form"' in html and 'id="upgrade-form"' not in html
-    assert "radar-agent.js" in html and "radar-upgrade.js" not in html
-    assert [(l, c) for _, l, c in switch_links(html)] == [("Quick check", False), ("Scan my repo", True)]
-
-
-@pytest.mark.parametrize("mode", ["", "nope", "DEEP", "deep%00", "quick"])
-def test_an_unknown_mode_shows_the_quick_check(published, mode):
-    html = client(published).get(f"/upgrade?mode={mode}").text
-    assert 'id="upgrade-form"' in html and 'id="agent-form"' not in html
-
-
-def test_the_agent_run_page_keeps_working_under_the_upgrade_check_entry(published):
+def test_the_agent_run_page_keeps_working_under_check_my_code(published):
     from core.db import connect
     from radar.agent import runs
     c = client(published)
@@ -131,7 +109,7 @@ def test_the_agent_run_page_keeps_working_under_the_upgrade_check_entry(publishe
     runs.ensure_schema(conn)
     rid = runs.create_run(conn, {"repo_url": "https://github.com/o/r"}, "repo", "x", 1.0)
     html = c.get(f"/agent/runs/{rid}").text
-    assert [label for _, label, here in main_links(html) if here] == ["Upgrade check"]
+    assert [label for _, label, here in main_links(html) if here] == ["Check my code"]
 
 
 def test_old_feed_address_goes_to_the_subscribe_box_on_sources(published):
@@ -145,12 +123,6 @@ def test_sources_has_the_subscribe_box_even_without_source_data(published):
     assert 'id="subscribe"' in html and 'id="feed-url"' in html and "radar.localhost/feed.xml" in html
     assert 'data-copy="feed-url"' in html and 'src="/static/radar-feed.js' in html
     assert 'href="/feed.xml"' in html and "last 14 digests" in html
-
-
-def test_the_home_page_has_a_search_box_that_opens_ask(published):
-    html = client(published).get("/").text
-    form = re.search(r'<form[^>]*action="/ask"[^>]*>(.*?)</form>', html, re.S)
-    assert form and 'method="get"' in form.group(0) and 'name="q"' in form.group(1) and "maxlength=\"300\"" in form.group(1)
 
 
 def test_ask_fills_the_question_from_the_search_box_and_escapes_it(published):

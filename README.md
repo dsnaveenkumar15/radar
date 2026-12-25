@@ -56,16 +56,19 @@ The Radar web pages, Ask Radar and RSS are M2b.
 
 ## Radar site
 
-The Radar host serves the published digests: `/` (latest), `/digests/<date>`, `/archive`, `/c/<date>/<cluster>`,
-`/sources` (source health, the public signal formula, what is validated, and the Subscribe box that explains the feed and
-copies its address), `/feed.xml` (every cluster of the last 14 digests, impact in the title, for feed readers) and `/ask`.
+The first page (`/`, **Libraries**) shows the libraries Radar follows in two groups, "Needs work" and "Clear to update", for a
+version the visitor picks; `/library/<pypi|npm>/<name>?from=&to=&q=` lists every change between two versions. Both read
+`upgrade.json` through `web/radar_board.py`. The digests are at `/digest` (latest), `/digests/<date>`, `/archive` (a calendar) and
+`/c/<date>/<cluster>`; `/sources` has the source health, how a change is ranked, what is checked and the feed address;
+`/feed.xml` carries every cluster of the last 14 digests; `/ask` answers questions.
 
-The menu has four entries: **Digest** (with a Latest / Past digests / Trends switch: `/`, `/archive`, `/trends`),
-**Upgrade check** (`/upgrade`, with a Quick check / Scan my repo switch: `?mode=deep` is the upgrade agent), **Ask** and
-**Sources**. Old addresses redirect (301): `/agent` to `/upgrade?mode=deep`, `/feed` to `/sources#subscribe`. The search box
-on the home page opens `/ask?q=...`; a question typed there is asked at once, a pasted link only fills the box.
+The menu has five entries: **Libraries**, **Check my code** (`/upgrade`: a dependency file and a GitHub repo side by side),
+**Digest** (switch: Latest, Past digests, Trends), **Ask** and **Sources**. Old addresses redirect (301): `/agent` to
+`/upgrade#repo`, `/feed` to `/sources#subscribe`. `/ask?q=...` fills the box; a question from this site is asked at once, a pasted
+link only fills it.
 
-- **My stack** and **since last visit** run in the browser (`localStorage`); nothing about a visitor reaches the server.
+- The versions a visitor picks, and the libraries found in their file, stay in the browser (`localStorage`, only with "Remember" on
+  for the versions); nothing about a visitor reaches the server.
 - **Ask Radar** (`POST /api/ask`, 10 per minute per IP): "what broke in <package> [since <version>]" and
   "CVEs in <package>" are answered from API-diff and advisory data with no model. Anything else searches the archive
   (SQLite FTS5 plus embeddings) and the local Ollama model answers; every sentence must cite an item or is removed.
@@ -87,10 +90,9 @@ $env:DB_PATH = "data\radar.db"; $env:DATA_ROOT = "data\radar-published"
 # then open http://radar.localhost:8000/
 ```
 
-- **Look:** Radar has its own theme pack in `web/static/themes/radar/` (instrument panel: graphite and amber, mono type,
-  square cells, a radar sweep). `web/planets.py` turns it on (`theme`); `base.html` loads it after `site.css` and sets
-  the signature mode (dark) used when a visitor has not picked one. The home is a dashboard (`web/radar_dashboard.py`,
-  `radar_home.html`) followed by the full digest. Spec: `docs/superpowers/specs/2026-10-06-ai-apps-visual-identity-design.md`.
+- **Look:** Radar has its own theme pack in `web/static/themes/radar/`: a dark band with a round, turning radar, white strips on a
+  light rack, Barlow type; amber means breaking, red means security. `web/planets.py` turns it on (`theme`); `base.html` loads it
+  after `site.css` and sets the mode (light) used when a visitor has not picked one.
 
 ### Radar v1.1
 

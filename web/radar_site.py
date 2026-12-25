@@ -4,18 +4,20 @@ import json
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from email.utils import format_datetime
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from core import review
 from core.db import connect
-from web.published import PublishedData
 from radar import store as radar_store
+from radar.distinct import distinct
+from web import radar_board
+from web.published import PublishedData
 from web.ratelimit import enforce
 from web.security import client_ip, same_origin
 
@@ -138,6 +140,23 @@ def _updates(request: Request, date: str) -> dict[str, list[dict]]:
     return out
 
 
+RECENT_BREAKING = 5
+
+
+def _recent_breaking(request: Request, skip: str = "") -> list[dict]:
+    """The newest breaking changes from earlier digests, so a quiet day still shows what matters."""
+    data, found = request.app.state.radar_data, []
+    for row in data.index()["digests"]:
+        if len(found) >= RECENT_BREAKING:
+            break
+        if not isinstance(row, dict) or not row.get("breaking") or row.get("date") == skip:
+            continue
+        digest = data.digest(str(row.get("date")))
+        clusters = normalise(digest)["clusters"] if digest else []
+        found += [{**c, "date": digest["date"]} for c in clusters if c["impact"] == "breaking"]
+    return found[:RECENT_BREAKING]
+
+
 def _digest_context(request: Request, digest: dict, latest: bool) -> dict:
     d = normalise(digest)
     ids = {c["id"] for c in d["clusters"]}
@@ -145,7 +164,11 @@ def _digest_context(request: Request, digest: dict, latest: bool) -> dict:
     registry = request.app.state.radar_registry
     for c in d["clusters"]:
         c["affects"] = derive_tags(c, registry)
-    return {"d": d, "latest": latest, "tags": sorted({t for c in d["clusters"] for t in c["affects"]}),
+    libs = radar_board.libraries(request.app.state.radar_data.upgrade(), registry)
+    return {"d": d, "latest": latest, "important": [c for c in d["clusters"] if c["impact"] != "minor"],
+            "smaller": [c for c in d["clusters"] if c["impact"] == "minor"],
+            "breaking_before": _recent_breaking(request, d["date"]) if latest else [],
+            "lib_tags": {lib["key"]: lib["tag"] for lib in libs if lib["tag"]},
             "corrected": set(errata), "updated": set(_updates(request, d["date"])) & ids,
             "errata_total": sum(len(v) for v in errata.values())}
 
@@ -156,19 +179,32 @@ def _digest_response(request: Request, digest: dict, latest: bool):
 
 
 def home(request: Request):
-    from web import radar_dashboard, radar_samples
+    """The libraries Radar follows and what breaks in each; the digest has its own page."""
     from web.app import render
     data = request.app.state.radar_data
     latest = data.latest()
-    if latest is None:
-        return render(request, "radar_empty.html")
-    context = _digest_context(request, latest, True)
-    rows = radar_dashboard.packages(data.upgrade())
-    dash = {"ticker": radar_dashboard.ticker(context["d"]), "packages": rows,
-            "fresh": radar_dashboard.freshness(context["d"].get("date", ""), time.time()), "sweep": radar_dashboard.sweep(rows),
-            "activity": radar_dashboard.activity(data.index()),
-            "runs": radar_dashboard.recorded_runs(request.app.state.settings.db_path)}
-    return render(request, "radar_home.html", dash=dash, samples=radar_samples.HOME, **context)
+    d = normalise(latest) if latest else None
+    top = next((c for impact in IMPACTS for c in (d["clusters"] if d else []) if c["impact"] == impact), None)
+    return render(request, "radar_home.html", board=radar_board.board(data.upgrade(), request.app.state.radar_registry),
+                  behind=radar_board.BEHIND, d=d, top=top)
+
+
+@router.get("/library/{ecosystem}/{name:path}", response_class=HTMLResponse)
+def library_page(ecosystem: str, name: str, request: Request, start: str = Query("", alias="from", max_length=64),
+                 end: str = Query("", alias="to", max_length=64), q: str = Query("", max_length=200)):
+    from web.app import render
+    key = f"{ecosystem}:{name}"
+    lib = radar_board.library(key, request.app.state.radar_data.upgrade()["packages"].get(key), request.app.state.radar_registry)
+    if lib is None:
+        raise HTTPException(404)
+    return render(request, "radar_library.html", lib=lib, c=radar_board.compare(lib, start, end, q))
+
+
+@router.get("/digest", response_class=HTMLResponse)
+def digest_latest(request: Request):
+    from web.app import render
+    latest = request.app.state.radar_data.latest()
+    return _digest_response(request, latest, True) if latest else render(request, "radar_digest_none.html")
 
 
 @router.get("/digests/{date}", response_class=HTMLResponse)
@@ -184,7 +220,8 @@ def archive_page(request: Request):
     from web.app import render
     rows = [e for e in request.app.state.radar_data.index()["digests"]
             if isinstance(e, dict) and DATE.fullmatch(str(e.get("date", "")))]
-    return render(request, "radar_archive.html", rows=rows)
+    return render(request, "radar_archive.html", weeks=radar_board.calendar(rows), days=len(rows),
+                  breaking_days=sum(1 for e in rows if e.get("breaking")), recent=_recent_breaking(request))
 
 
 @router.get("/c/{date}/{cluster_id}", response_class=HTMLResponse)
@@ -198,7 +235,10 @@ def cluster_page(date: str, cluster_id: str, request: Request):
     if found is None:
         raise HTTPException(404)
     cited_ids = set(found["synthesis"]["citations"]) if found["synthesis"] else set()
-    return render(request, "radar_cluster.html", d=d, c=found,
+    libs = {lib["key"] for lib in radar_board.libraries(request.app.state.radar_data.upgrade(), request.app.state.radar_registry)}
+    changed = [{**b, "changes": distinct(b.get("details") or [{"symbol": s, "detail": ""} for s in b.get("symbols") or []]),
+                "tracked": b.get("package") in libs} for b in found["facts"]["api_breaking"] if isinstance(b, dict)]
+    return render(request, "radar_cluster.html", d=d, c=found, changed=changed,
                   cited=[i for i in found["items"] if i.get("id") in cited_ids],
                   others=[i for i in found["items"] if i.get("id") not in cited_ids],
                   errata=_corrections(request, date).get(cluster_id, []),
@@ -273,6 +313,19 @@ MCP_TOOLS = (("packages", "the packages Radar tracks and the latest version of e
              ("advisories", "known security advisories and the versions that fix them"))
 
 
+SOURCE_KINDS = (("collector", "Release notes, news and papers"), ("api", "Library code, compared release by release"),
+                ("advisory", "Security records"))
+# The four parts of radar.signal and the checks of radar.validate in plain words; tests keep the names in step.
+RANKING = {"tier": ("Official source", "Full points if one source is official, else 40% of them"),
+           "code": ("Proof in the code", "Full points if the library code shows a break, 12 if there is a release"),
+           "corroboration": ("More sources", "Up to three more sources say the same"),
+           "velocity": ("Fast growth", "New GitHub stars in 7 days, full points at 1,000")}
+CHECKS = ("Every claim names a source that exists.", "Versions must appear in the release data.",
+          "\"Breaking\" needs proof from the code or a quote from the release notes.",
+          "Code examples must be valid and use names that exist in the new version.",
+          "A name Radar does not know goes to a person first.")
+
+
 def _mcp_url(request: Request) -> str:
     """The address of Radar's MCP server, or "" when it is not switched on (the /mcp route reads the same variable)."""
     return f"{_feed_base(request)}/mcp" if os.environ.get("MCP_ENABLED") == "1" else ""
@@ -282,8 +335,12 @@ def _mcp_url(request: Request) -> str:
 def sources_page(request: Request):
     from web.app import render
     s = request.app.state.radar_data.sources()
-    return render(request, "radar_sources.html", s=s, health=[h for h in s.get("sources", []) if isinstance(h, dict)],
-                  m=s.get("methodology") if isinstance(s.get("methodology"), dict) else {},
+    health = [h for h in s.get("sources", []) if isinstance(h, dict)]
+    groups = [(label, [h for h in health if h.get("kind") == kind]) for kind, label in SOURCE_KINDS]
+    groups.append(("Other", [h for h in health if h.get("kind") not in {kind for kind, _ in SOURCE_KINDS}]))
+    return render(request, "radar_sources.html", s=s, health=health, groups=[g for g in groups if g[1]],
+                  working=sum(1 for h in health if h.get("ok")), ranking=RANKING, checks=CHECKS,
+                  method=s.get("methodology") if isinstance(s.get("methodology"), dict) else {},
                   feed_url=f"{_feed_base(request)}/feed.xml", days=RSS_DIGESTS,
                   mcp_url=_mcp_url(request), mcp_tools=MCP_TOOLS)
 
@@ -360,9 +417,22 @@ class TrendsData(RadarData):
         return normalise_week(self._json(f"weeks/{week}.json", None))
 
 
+def _week_name(week: str) -> str:
+    """'2026-W52' -> 'the week of 21 December'."""
+    try:
+        return "the week of " + radar_board.long_date(date.fromisocalendar(int(week[:4]), int(week[-2:]), 1).isoformat())
+    except ValueError:
+        return week
+
+
 def _trends_page(request: Request, doc: dict | None):
     from web.app import render
-    return render(request, "radar_trends.html", w=doc, weeks=request.app.state.trends_data.index())
+    rows = [{"name": str(e.get("name") or ""), **{k: e.get(k) if isinstance(e.get(k), int) else 0 for k in ("this", "last", "breaking")}}
+            for e in (doc["stats"]["entities"] if doc else [])]
+    return render(request, "radar_trends.html", w=doc, rows=rows, top=max([r["this"] for r in rows] + [1]),
+                  title=_week_name(doc["week"]) if doc else "", totals=doc["stats"]["totals"] if doc else {},
+                  weeks=[(w["week"], _week_name(w["week"])) for w in request.app.state.trends_data.index()
+                         if not doc or w["week"] != doc["week"]])
 
 
 @router.get("/trends", response_class=HTMLResponse)

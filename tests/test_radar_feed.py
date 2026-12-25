@@ -14,8 +14,13 @@ def test_sources_page_shows_health_the_formula_and_the_validators(settings):
     publish_digests(settings.data_root, digest(), sources_health=HEALTH)
     html = client(settings).get("/sources").text
     assert "gh-x" in html and "hn" in html and "HN returned 503" in html and EVIL not in html
-    assert "tier" in html and "corroboration" in html and "versions must appear" in html
-    assert "radar.synth@1" in html and "mcp" in html
+    assert "Official source" in html and "More sources" in html and "Versions must appear in the release data." in html
+
+
+def test_the_words_on_the_sources_page_cover_every_part_of_the_score_and_every_check():
+    from radar.signal import WEIGHTS
+    from web.radar_site import RANKING
+    assert set(RANKING) == set(WEIGHTS)                       # a new part of the score needs words here
 
 
 def test_sources_page_without_data_still_renders(settings):

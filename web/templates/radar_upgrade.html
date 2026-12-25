@@ -1,43 +1,36 @@
 {% extends "radar_base.html" %}
-{% block title %}Upgrade check · {{ meta.name }}{% endblock %}
+{% import "radar_macros.html" as m %}
+{% block title %}Check my code · {{ meta.name }}{% endblock %}
+{% block heading %}Check my code{% endblock %}
+{% block lead %}Give Radar your dependency file or your GitHub repo. It finds the breaking changes for you.{% endblock %}
 {% block content %}
-<h1>Upgrade check</h1>
-{% include "radar_switch.html" %}
-{% if mode == "deep" %}
-<h2 class="section-title">Point it at your repo. Watch an agent find what breaks when you upgrade.</h2>
-<p>The upgrade agent reads your dependencies and code, checks every usage against the API changes Radar has recorded, verifies each finding against your real code, and writes a migration plan. Public repositories only; the findings are kept for 30 days and the code is discarded after the run.</p>
-<form id="agent-form" class="agent-form">
-  {% include "radar_samples.html" %}
-  <label for="repo-url">Public GitHub repository</label>
+<div class="two">
+<form class="pan" id="upgrade-form">
+  <h2><label for="deps">My file</label></h2>
+  <p>Paste a dependency file. Radar lists what breaks between your versions and the latest ones. It is read here and never leaves your browser.</p>
+  {% with clears = "upgrade-result", samples = files %}{% include "radar_samples.html" %}{% endwith %}
+  <textarea id="deps" rows="9" spellcheck="false" maxlength="6000000" placeholder="langgraph==1.2.0"></textarea>
+  <p class="row"><button type="submit">Check my file</button> <label>or choose a file <input type="file" id="deps-file"></label></p>
+  <details><summary>Files it can read</summary><p>requirements.txt, package.json, package-lock.json, poetry.lock, uv.lock, Pipfile.lock and yarn.lock (v1). pnpm-lock.yaml is not supported yet.</p></details>
+</form>
+<form class="pan" id="agent-form">
+  <h2 id="repo"><label for="repo-url">My GitHub repo</label></h2>
+  <p>The upgrade agent reads your code, finds the lines that break, checks each one against the real file, and writes the fix.</p>
+  {% with clears = "", samples = repos %}{% include "radar_samples.html" %}{% endwith %}
   <input id="repo-url" name="repo_url" type="text" inputmode="url" maxlength="300" placeholder="https://github.com/owner/repo" autocomplete="off">
-  <button type="submit"{% if not available %} disabled{% endif %}>Run the agent</button>
-  <p class="agent-avail {{ 'is-on' if available else 'is-off' }}">{{ "Live runs available today." if available else "Live runs are paused. Watch a recorded run below." }}</p>
-  <details>
-    <summary>Or paste a dependency file</summary>
-    <label for="paste-name">File name</label>
-    <input type="text" id="paste-name" maxlength="120" placeholder="requirements.txt">
-    <label for="paste-text">Contents</label>
-    <textarea id="paste-text" rows="8" maxlength="600000" placeholder="requirements.txt, pyproject.toml, package.json or a lock file"></textarea>
-    <p class="muted">A pasted file has no code, so it lists the changes that apply to your versions but cannot say which of your lines break.</p>
-  </details>
+  <p class="row"><button type="submit"{% if not available %} disabled{% endif %}>Run the agent</button> <span class="agent-avail {{ "is-on" if available else "is-off" }}">{{ "Live runs available today." if available else "Live runs are paused. Open a recorded run below." }}</span></p>
   <p id="agent-error" class="notice" role="alert" hidden></p>
+  <p class="muted">Public repositories only. A run costs at most ${{ "%.2f" | format(cfg.run_usd) }}, with {{ cfg.per_ip_day }} runs a day for each visitor. Your code is deleted after the run; the result is kept for {{ keep_days }} days.</p>
 </form>
-{% if showcases %}
-<h2 class="section-title">Recorded runs</h2>
-<p>A live scan can take a few minutes. These are finished runs, played back step by step at no cost.</p>
-<ul class="agent-showcases">{% for s in showcases %}<li><a href="/agent/runs/{{ s.id }}">Play the run on {{ (s.input.repo_url or s.input.filename or s.id) | replace("https://github.com/", "") }}</a> <span class="muted">recorded {{ s.created_at | date }} · cost ${{ "%.4f" | format(s.cost_usd) }}</span></li>{% endfor %}</ul>
-{% endif %}
-<script src="/static/radar-agent.js?v=5"></script>
-{% else %}
-<p>Paste a <span class="mono">requirements.txt</span>, <span class="mono">package.json</span>, <span class="mono">package-lock.json</span>, <span class="mono">poetry.lock</span> or <span class="mono">uv.lock</span>, <span class="mono">Pipfile.lock</span> or <span class="mono">yarn.lock</span> (v1). <span class="mono">pnpm-lock.yaml</span> is not supported yet. Radar lists the breaking changes, deprecations, migrations and security advisories between your versions and the latest. The file is read in your browser and never leaves your browser; no model is involved. To find the lines of your own code that break, use <a href="/upgrade?mode=deep">Scan my repo</a>.</p>
-<form id="upgrade-form">
-  {% with clears = "upgrade-result" %}{% include "radar_samples.html" %}{% endwith %}
-  <label>Dependency file<textarea id="deps" rows="12" spellcheck="false" maxlength="6000000"></textarea></label>
-  <p><label>Or choose a file <input type="file" id="deps-file"></label> <button>Check my stack</button></p>
-</form>
+</div>
 <section id="upgrade-result" aria-live="polite"></section>
-<p class="muted">Radar compares the API of each tracked package between the releases it has watched, so coverage grows as new releases land. Packages Radar does not track are listed as such, never as safe.</p>
-<script src="/static/radar-upgrade.js"></script>
-{% endif %}
+{% if recorded %}<section aria-labelledby="h-recorded"><h2 id="h-recorded">Recorded runs</h2>
+  <p class="muted">Finished runs of the agent. Opening one costs nothing.</p>
+  {% for r in recorded %}<div class="item breaking"><h3><a href="/agent/runs/{{ r.id }}">{{ r.name }}</a></h3>
+    {% if r.library %}<p>{{ r.library }} {{ r.used }} to {{ r.latest }}.{% if r.lines is not none %} {{ m.plural(r.lines, "line") }} would break, checked against the real file.{% endif %}</p>{% endif %}
+    <p class="meta"><span>Recorded {{ r.at | date }}</span>{% if r.seconds %}<span>{{ r.seconds }} seconds</span>{% endif %}<span>${{ "%.4f" | format(r.cost) }}</span></p></div>{% endfor %}</section>{% endif %}
+<script src="/static/radar-distinct.js"></script>
+<script src="/static/radar-upgrade.js?v=2"></script>
+<script src="/static/radar-agent.js?v=6"></script>
 <script src="/static/radar-samples.js"></script>
 {% endblock %}

@@ -65,27 +65,28 @@ def client(settings, host="radar.localhost"):
 
 
 def test_empty_state_before_the_first_digest(settings):
-    r = client(settings).get("/")
-    assert r.status_code == 200 and "No digest published yet" in r.text
+    for path, text in (("/", "No library data yet"), ("/digest", "No digest published yet"), ("/archive", "No digests yet")):
+        r = client(settings).get(path)
+        assert r.status_code == 200 and text in r.text, path
 
 
-def test_home_shows_the_latest_digest_with_labels_and_cluster_links(settings):
+def test_the_digest_page_shows_the_latest_one_with_links_to_each_change(settings):
     publish_digests(settings.data_root, digest("2026-10-01", [cluster("c9", "minor")]),
                     digest("2026-10-02", [cluster("c1", "breaking"), cluster("c2", "notable", synthesis=None)]))
-    html = client(settings).get("/").text
-    assert "2026-10-02" in html and "17/17 sources checked" in html and 'href="/c/2026-10-02/c1"' in html
-    assert html.index("c1") < html.index("c2") and "c9" not in html
-    assert "x 1.1.0 adds a required parameter" in html and "Unsynthesized" in html      # c2 has no synthesis
-    assert "New MCP servers" in html and "acme/weather" in html and 'href="/archive"' in html
+    html = client(settings).get("/digest").text
+    assert "Digest for 2 October" in html and "17 of 17 sources" in html and 'href="/c/2026-10-02/c1"' in html
+    assert html.index('id="c1"') < html.index('id="c2"') and "c9" not in html
+    assert "x 1.1.0 adds a required parameter" in html and "No written summary" in html      # c2 has no synthesis
+    assert 'href="/archive"' in html
 
 
 def test_partial_and_unsynthesized_digests_are_labeled(settings):
     publish_digests(settings.data_root, digest(status="partial", synthesis="unsynthesized",
                                                sources={"checked": 12, "total": 17, "failed": ["gh-x", "hn"]},
                                                clusters=[cluster(synthesis=None)]))
-    html = client(settings).get("/").text
-    assert "Partial digest" in html and "gh-x, hn" in html and "12/17 sources checked" in html
-    assert "Unsynthesized" in html and "computed from API diffs" in html
+    html = client(settings).get("/digest").text
+    assert "Partial digest" in html and "gh-x, hn" in html and "12 of 17 sources" in html
+    assert "No written summaries" in html and "facts come from code" in html
 
 
 def test_hostile_content_is_escaped_and_non_http_urls_are_not_linked(settings):
@@ -96,18 +97,19 @@ def test_hostile_content_is_escaped_and_non_http_urls_are_not_linked(settings):
     d = digest(clusters=[evil_cluster], new_servers=[{"repo": EVIL, "name": EVIL, "description": EVIL,
                                                       "url": "javascript:alert(2)"}])
     publish_digests(settings.data_root, d)
-    for path in ("/", "/digests/2026-10-02", "/c/2026-10-02/c1"):
+    for path in ("/", "/digest", "/archive", "/digests/2026-10-02", "/c/2026-10-02/c1"):
         html = client(settings).get(path).text
         assert EVIL not in html and "javascript:" not in html, path
     assert "&lt;script&gt;" in client(settings).get("/c/2026-10-02/c1").text
     assert 'href="http://ok.example/x"' in client(settings).get("/c/2026-10-02/c1").text
 
 
-def test_archive_lists_dates_newest_first_with_counts(settings):
+def test_the_archive_is_a_calendar_that_links_every_digest_and_marks_breaking_days(settings):
     publish_digests(settings.data_root, digest("2026-10-01", [cluster("c1", "minor")]),
                     digest("2026-10-02", [cluster("c1"), cluster("c2")]))
     html = client(settings).get("/archive").text
-    assert html.index("2026-10-02") < html.index("2026-10-01") and 'href="/digests/2026-10-02"' in html
+    assert '<a href="/digests/2026-10-02" class="brk"' in html and '<a href="/digests/2026-10-01" title=' in html
+    assert "1 of 2 days had breaking changes." in html and "2 October, 2 updates, 2 breaking" in html
     assert client(settings).get("/digests/2026-10-01").status_code == 200
 
 
@@ -124,7 +126,8 @@ def test_cluster_page_shows_synthesis_quote_migration_facts_and_citations(settin
     assert "x 1.1.0 adds a required parameter" in html and "Pass b." in html
     assert "Breaking: removed foo()." in html and "run(1, 2)" in html
     assert "pkg.run" in html and "new required parameter &#39;b&#39;" in html and "GHSA-1" in html
-    assert "x release 1" in html and "HN discussion" in html and "Cited" in html and "Other items" in html
+    assert "x release 1" in html and "HN discussion" in html and "Also about this change" in html
+    assert html.index("x release 1") < html.index("Also about this change") < html.index("HN discussion")          # cited sources first
     assert "report" in html.lower()
 
 
@@ -133,7 +136,7 @@ def test_pages_survive_a_digest_with_missing_fields(settings):
     publish(settings.data_root, "radar", "digests",
             {"digests/2026-10-02.json": json.dumps(sparse).encode(),
              "index.json": json.dumps({"digests": [{"date": "2026-10-02"}]}).encode()}, {})
-    for path in ("/", "/digests/2026-10-02", "/c/2026-10-02/c1", "/archive"):
+    for path in ("/", "/digest", "/digests/2026-10-02", "/c/2026-10-02/c1", "/archive"):
         assert client(settings).get(path).status_code == 200, path
 
 
@@ -154,12 +157,9 @@ def test_unsynthesized_clusters_get_stack_tags_from_their_packages_and_titles(se
                  items=[item(3, package="pypi:llama-index-core", title="llama_index v0.14.25")])
     plain = cluster("c4", synthesis=None, title="Show HN: a tiny thing", items=[item(4, package=None, title="Show HN: a tiny thing")])
     publish_digests(settings.data_root, digest(clusters=[lg, ts, li, plain]))
-    html = client(settings).get("/").text
-    assert 'id="c1" data-cluster="c1" data-generated="1790877600" data-affects="langgraph"' in html
-    assert 'data-cluster="c2" data-generated="1790877600" data-affects="mcp"' in html
-    assert 'data-cluster="c3" data-generated="1790877600" data-affects="llamaindex"' in html
-    assert 'data-cluster="c4" data-generated="1790877600" data-affects=""' in html
-    assert 'data-tags="langgraph llamaindex mcp"' in html
+    html = client(settings).get("/digest").text
+    for cid, tags in (("c1", "langgraph"), ("c2", "mcp"), ("c3", "llamaindex"), ("c4", "")):
+        assert f'id="{cid}" data-affects="{tags}"' in html
 
 
 def test_a_release_swap_during_a_read_cannot_leave_stale_content_cached(settings, monkeypatch):

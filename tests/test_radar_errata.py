@@ -72,8 +72,8 @@ def test_corrections_show_on_the_digest_and_cluster_pages(settings):
     cluster_html = c.get("/c/2026-10-02/c1").text
     assert "Correction (2026-10-01)" in cluster_html and "Corrected: this is not breaking." in cluster_html
     assert "other" not in cluster_html
-    home = c.get("/").text
-    assert "corrected" in home and "1 correction(s)" in home                       # c9 is not in this digest
+    page = c.get("/digest").text
+    assert "corrected" in page and "1 correction in this digest" in page                       # c9 is not in this digest
 
 
 def post_report(c, **over):

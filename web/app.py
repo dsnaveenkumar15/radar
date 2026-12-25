@@ -97,8 +97,9 @@ def _control(app: FastAPI, settings: Settings, run_store, prefix: str, label: st
 def _wire_radar(app: FastAPI, settings: Settings, homes: dict) -> None:
     from radar.config import load_entities, load_sources
     from radar.embed import OllamaEmbedder
-    from web import admin_radar, radar_ask, radar_nav, radar_site
+    from web import admin_radar, radar_ask, radar_board, radar_nav, radar_site
     app.state.templates.env.globals["radar_nav"] = radar_nav.nav
+    app.state.templates.env.filters.update(longdate=radar_board.long_date, code=radar_board.code)
     app.state.radar_data = radar_site.RadarData(settings.data_root)
     app.state.trends_data = radar_site.TrendsData(settings.data_root)
     app.state.radar_sources = load_sources()

@@ -111,9 +111,11 @@ def digests_in(release) -> list[dict]:
 def aux_files(conn, digests: list[dict], now: float, sources=None) -> dict[str, bytes]:
     """Files derived from the database rather than from one digest: refreshed on a schedule, not only nightly."""
     starters = [s.package for s in (load_sources() if sources is None else sources) if s.options.get("starter")]
-    return {"surface.json": _dump(surface_facts(conn, now, starters)), "packages.json": _dump(package_facts(conn, now)), "upgrade.json": _dump(upgrade.upgrade_facts(conn, now, digests)),
+    api = changes.api_changes(conn, now)
+    return {"surface.json": _dump(surface_facts(conn, now, starters)), "packages.json": _dump(package_facts(conn, now)),
+            "upgrade.json": _dump(upgrade.upgrade_facts(conn, now, digests, api["packages"])),
             "supersessions.json": _dump(supersession.all_supersessions(conn, digests)),
-            "api_changes.json": _dump(changes.api_changes(conn, now))}
+            "api_changes.json": _dump(api)}
 
 
 def _same_content(old: bytes | None, new: bytes) -> bool:

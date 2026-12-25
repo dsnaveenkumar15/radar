@@ -9,7 +9,19 @@
     }
   }
 
-  if (typeof module !== "undefined" && module.exports) module.exports = {safeHref: safeHref};
+  // One group per release, in the order the server sent them (newest first).
+  function grouped(sentences) {
+    const groups = new Map();
+    for (const s of sentences) {
+      if (!s.change) continue;
+      const key = s.change.package + " " + s.change.version;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(s.change);
+    }
+    return Array.from(groups.values());
+  }
+
+  if (typeof module !== "undefined" && module.exports) module.exports = {safeHref: safeHref, grouped: grouped};
   if (typeof document === "undefined") return;
 
   function el(tag, text, cls) {
@@ -19,26 +31,52 @@
     return node;
   }
 
+  function sentence(item) {
+    const p = el("p", item.text);
+    for (const cite of item.cites) {
+      const href = cite.url ? safeHref(cite.url) : null;
+      p.append(document.createTextNode(" "));
+      if (href) {
+        const a = el("a", "[" + cite.title + "]");
+        a.href = href;
+        a.rel = "nofollow noopener";
+        p.append(a);
+      } else {
+        p.append(el("span", "[" + cite.title + "]", "muted"));
+      }
+    }
+    return p;
+  }
+
+  function release(group) {
+    const box = el("article", undefined, "item breaking"), ul = el("ul", undefined, "changes"), first = group[0];
+    box.append(el("h3", first.package.split(":").pop() + " " + first.version));
+    for (const c of group) {
+      const li = el("li");
+      li.append(el("b", c.name), ": " + c.detail);
+      ul.append(li);
+    }
+    box.append(ul);
+    return box;
+  }
+
   function render(out, data) {
     out.replaceChildren();
-    out.append(el("p", data.kind, "badge"));
-    for (const sentence of data.sentences) {
-      const p = el("p", sentence.text);
-      for (const cite of sentence.cites) {
-        const href = cite.url ? safeHref(cite.url) : null;
-        p.append(document.createTextNode(" "));
-        if (href) {
-          const a = el("a", "[" + cite.title + "]");
-          a.href = href;
-          a.rel = "nofollow noopener";
-          p.append(a);
-        } else {
-          p.append(el("span", "[" + cite.title + "]", "muted"));
-        }
+    const rest = data.sentences.filter(function (s) { return !s.change; });
+    const groups = grouped(data.sentences);
+    for (const group of groups) out.append(release(group));
+    if (rest.length || data.note) {
+      const box = el("div", undefined, "pan");
+      for (const s of rest) box.append(sentence(s));
+      if (data.note) box.append(el("p", data.note, "muted"));
+      for (const name of new Set(groups.map(function (g) { return g[0].package; }))) {
+        const p = el("p"), a = el("a", "See all changes in " + name.split(":").pop());
+        a.href = "/library/" + name.replace(":", "/");
+        p.append(a);
+        box.append(p);
       }
-      out.append(p);
+      out.append(box);
     }
-    if (data.note) out.append(el("p", data.note, "muted"));
   }
 
   const form = document.getElementById("ask-form");

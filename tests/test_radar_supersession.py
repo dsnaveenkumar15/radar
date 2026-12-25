@@ -74,8 +74,8 @@ def test_supersessions_json_is_published_and_pages_show_the_banner(db, settings)
     assert "supersessions.json" in extra
     publish(settings.data_root, "radar", DATASET, build_files({}, d, [], REGISTRY, NOW, extra=extra), {})
     c = client(settings)
-    home = c.get("/").text
-    assert home.count('class="badge">updated<') == 2
+    page = c.get("/digest").text
+    assert page.count('class="badge">updated<') == 2
     page = c.get("/c/2026-10-02/c1").text
     assert "GHSA-1" in page and "https://osv.dev/vulnerability/GHSA-1" in page
     other = c.get("/c/2026-10-02/c2").text

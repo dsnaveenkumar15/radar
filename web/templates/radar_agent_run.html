@@ -1,19 +1,17 @@
 {% extends "radar_base.html" %}
+{% import "radar_macros.html" as m %}
 {% block title %}Agent run · {{ meta.name }}{% endblock %}
 {% block radar_head %}<meta name="robots" content="noindex">{% endblock %}
+{% block heading %}{{ name.partition("/")[2] or name }}{% endblock %}
+{% block lead %}{% if live %}The agent is reading {{ name }}. This can take a few minutes.{% else %}Finished run on {{ name }}, {{ run.created_at | date }}.{% if seconds %} It took {{ seconds }} seconds and cost ${{ "%.4f" | format(run.cost_usd or 0) }}.{% endif %}{% endif %}{% endblock %}
 {% block content %}
 <div id="agent-run" data-run="{{ run.id }}" data-status="{{ run.status }}">
-  <p class="muted">{{ run.input.repo_url or run.input.filename or "pasted file" }}</p>
-  <div class="agent-top" id="agent-top"><span data-k="time">0 s</span><span data-k="model"></span><span data-k="tokens">0 tokens</span><span data-k="cost">$0.0000</span></div>
-  <svg id="agent-map" class="agent-map" viewBox="0 0 900 90" role="img" aria-label="The agent's steps">
-    {% for n, x in [("fetch_inputs",10),("parse_deps",120),("ground",230),("index_code",340),("plan",450),("investigate",560),("verify",670),("report",780)] %}
-    <g class="map-node" data-node="{{ n }}"><rect x="{{ x }}" y="20" width="100" height="40" rx="8"/><text x="{{ x + 50 }}" y="45">{{ n.replace("_", " ") }}</text></g>
-    {% endfor %}
-  </svg>
-  <div class="agent-cols">
-    <section aria-label="Investigation"><h2>Investigation</h2><div id="agent-board" class="agent-board"></div><ol id="agent-trace" class="agent-trace"></ol></section>
-    <section aria-label="Results"><h2>Results</h2><div id="agent-results" aria-live="polite"></div></section>
-  </div>
+  <p><a href="/upgrade">Back to Check my code</a></p>
+  <section class="pan" aria-labelledby="h-steps"><h2 id="h-steps">Steps</h2>
+    <ol class="agent-steps" id="agent-map">{% for key, label in steps %}<li data-node="{{ key }}">{{ label }}<small></small></li>{% endfor %}</ol>
+    <p class="agent-top meta" id="agent-top"{% if not live %} hidden{% endif %}><span data-k="time">0 s</span><span data-k="tokens">0 tokens</span><span data-k="cost">$0.0000</span></p></section>
+  <section id="agent-results" aria-live="polite" aria-label="Results"><p class="muted">{{ "The result appears here." if live else "Loading the result." }}</p></section>
+  <details class="pan"{% if live %} open{% endif %}><summary>Full log</summary><div id="agent-board" class="agent-board"></div><ol id="agent-trace" class="agent-trace"></ol></details>
 </div>
-<script src="/static/radar-agent.js?v=5"></script>
+<script src="/static/radar-agent.js?v=6"></script>
 {% endblock %}
