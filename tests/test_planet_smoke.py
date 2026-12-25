@@ -40,12 +40,12 @@ def test_every_page_says_it_is_independent_and_unaffiliated(tmp_path, planet):
 
 @pytest.mark.parametrize("planet", present())
 def test_home_has_the_hero_and_every_page_names_its_author(tmp_path, planet):
-    c = client(make_settings(tmp_path), planet)
-    home, other = c.get("/"), c.get("/no-such-page")
-    # Each app may design its own home (spec 2026-10-06 visual identity): a hero, the main action and a how-it-works
-    # sequence are the contract, not one shared template.
+    web = client(make_settings(tmp_path), planet)
+    home, other = web.get("/"), web.get("/no-such-page")
+    # Each app may design its own home (spec 2026-10-06 visual identity): a hero, the main action and a part that
+    # says what the app does (steps, or Trust's list of what a check looks for) are the contract, not one shared template.
     assert 'class="hero' in home.text and PLANETS[planet]["action"][1] in home.text
-    assert 'class="steps"' in home.text or 'class="flow"' in home.text
+    assert any(f'class="{c}"' in home.text for c in ("steps", "flow", "panel looks"))
     assert "Designed and built by" in home.text and 'class="hero' not in other.text
 
 

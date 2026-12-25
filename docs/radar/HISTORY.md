@@ -30,6 +30,7 @@ detail.
 | 2026-12-24 | Built and deployed: Radar's MCP server (`packages`, `api_changes`, `migration_notes`, `advisories`); the upgrade agent uses it as an MCP client in memory and can have Trust check the tool list first; the offline agent evaluation is unchanged (precision 1.0, recall 0.833, 8 cases). Sample buttons on Upgrade check, Ask and the home page; sample files moved to `radar/samples/` |
 | 2026-12-25 | Rebuilt pages: first page "Libraries" with a turning radar and strips by version, a page per library with every change between two versions, "Check my code" with file and repo side by side, a calendar of digests, plain words everywhere. Fixed on the way: the agent's patch lost the indentation of the changed lines; a change was counted once per import path; `upgrade.json` had only the first names of each diff and gaps between versions, now it has every version and name |
 | 2026-12-25 | New colours: white top, light blue radar, more space on every page. The "Digest" tab is now called "Updates"; the addresses stay the same |
+| 2026-12-25 | The top area of the first page is a quarter smaller, so the library board shows earlier |
 
 ## Open items
 

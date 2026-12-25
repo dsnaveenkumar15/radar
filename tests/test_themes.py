@@ -11,7 +11,7 @@ COLOURS = ["bg", "surface", "surface-2", "ink", "ink-2", "muted", "rule", "rule-
            "accent-soft", "ok", "ok-soft", "warn", "warn-soft", "bad", "bad-soft", "mark"]
 MODE_FREE = ["sans", "mono", "display", "r-sm", "r-md", "r-lg", "shadow-1", "shadow-2"]
 EXTRA = {"radar": ["rack", "amber", "clear", "alert", "band", "bar", "tab", "tab-hover"],
-         "trust": ["sev-critical", "sev-high", "sev-medium", "sev-low", "sev-high-soft"],
+         "trust": ["sev-critical", "sev-high", "sev-medium", "sev-low", "sev-high-soft", "bar", "tab"],
          "blueprints": ["port", "dot"]}
 TEXT_ON = ["ink", "ink-2", "muted", "accent", "ok", "warn", "bad"]          # read as text on bg and surface
 
@@ -88,6 +88,14 @@ def test_trust_grade_badges_meet_aa_in_light_mode():
     for ink, ground in (("ok", "ok-soft"), ("sev-medium", "warn-soft"), ("sev-high", "sev-high-soft"), ("sev-critical", "bad-soft")):
         ratio = contrast(light[ink], light[ground])
         assert ratio >= 4.5, f"--{ink} on --{ground} is {ratio:.2f}:1"
+
+
+@pytest.mark.skipif(not (THEMES / "trust").is_dir(), reason="no Trust pack in this repository")
+def test_trust_text_meets_aa_on_the_bar_the_active_tab_and_the_second_surface():
+    for mode in blocks("trust"):
+        for ink, ground in (("ink-2", "bar"), ("ink", "tab"), ("ink-2", "tab"), ("muted", "surface-2"), ("sev-critical", "surface-2")):
+            ratio = contrast(mode[ink], mode[ground])
+            assert ratio >= 4.5, f"--{ink} on --{ground} is {ratio:.2f}:1"
 
 
 @pytest.mark.skipif(not (THEMES / "blueprints").is_dir(), reason="no Blueprints pack in this repository")
