@@ -75,11 +75,11 @@
 .switch { display: flex; flex-wrap: wrap; gap: 4px 34px; margin-top: 28px; }
 .switch a { padding: 5px 0 4px; border-bottom: 3px solid transparent; font-weight: 600; color: var(--ink); text-decoration: none; }
 .switch a:hover, .switch a[aria-current="page"] { border-color: var(--amber); }
-.band-in:has(> .hero-radar) { padding-top: 26px; padding-bottom: 26px; }
-.hero-radar { display: grid; grid-template-columns: 212px minmax(0, 1fr); gap: 60px; align-items: center; }
-.planet-radar .hero-radar h1 { font-size: clamp(29px, 2.6vw, 35px); max-width: 26ch; margin-bottom: 10px; }
-.planet-radar .hero-radar .lead { max-width: 62ch; margin-bottom: 16px; font-size: 16.5px; line-height: 1.5; }
-.planet-radar .hero-radar .btn { min-height: 42px; }
+.band-in:has(> .hero-radar) { padding-top: 21px; padding-bottom: 21px; }
+.hero-radar { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 52px; align-items: center; }
+.planet-radar .hero-radar h1 { font-size: clamp(27px, 2.3vw, 31px); max-width: 26ch; margin-bottom: 7px; }
+.planet-radar .hero-radar .lead { max-width: none; margin-bottom: 13px; font-size: 16px; line-height: 1.5; }
+:root[data-theme] .planet-radar .hero-radar .btn { min-height: 40px; }
 .scope { position: relative; width: 100%; aspect-ratio: 1; margin: 0 auto; }
 .scope svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .scope .face { stroke: var(--disc-line); stroke-width: 3; fill: var(--band); } .scope .f1 { stroke-width: 4; }
@@ -87,14 +87,14 @@
 .scope .arm { stroke: var(--arm); stroke-width: 6; stroke-linecap: round; }
 .scope .sweep { transform-origin: 300px 300px; }
 .planet-radar .scope .dot, :root[data-theme="dark"] .planet-radar .scope .dot {
-  position: absolute; display: grid; place-items: center; width: 32px; height: 32px; margin: -16px 0 0 -16px; padding: 0; border: 0; background: none; transform: none; transition: left 0.5s, top 0.5s; }
+  position: absolute; display: grid; place-items: center; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 0; background: none; transform: none; transition: left 0.5s, top 0.5s; }
 .planet-radar .scope .dot[hidden] { display: none !important; }
-.scope .dot i { position: relative; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--dot-clear); background: var(--band); }
+.scope .dot i { position: relative; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--dot-clear); background: var(--band); }
 .scope .dot.break i { background: var(--amber); border-color: var(--dot-break); }
 .scope .dot.alert i { border-color: var(--dot-alert); }
 .scope .dot.on i { box-shadow: 0 0 0 2px var(--band), 0 0 0 3.5px var(--ink); }
 .scope .dot i::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; background: var(--amber); opacity: 0; }
-.scope .dot span { position: absolute; top: -7px; left: 50%; transform: translate(-50%, -50%); display: none; padding: 2px 9px; border-radius: 7px; font: 500 13.5px/1.4 var(--sans); white-space: nowrap; color: var(--band); background: var(--ink); pointer-events: none; }
+.scope .dot span { position: absolute; top: -7px; left: 50%; transform: translate(-50%, -50%); display: none; padding: 1px 7px 2px; border-radius: 6px; font: 500 12px/1.4 var(--sans); white-space: nowrap; color: var(--band); background: var(--ink); pointer-events: none; }
 .scope .dot.on span, .scope .dot:hover span { display: block; }
 .scope .dot.on { z-index: 1; } .scope .dot:hover { z-index: 2; }
 @media (prefers-reduced-motion: no-preference) {
@@ -169,11 +169,12 @@
 .planet-radar h2 > span { color: var(--muted); font-weight: 500; }
 .links { display: flex; flex-wrap: wrap; gap: 4px 24px; }
 
-/* Libraries: two lists of strips */
+/* Libraries: two lists of strips, each in a panel with a thin line */
 .board-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 30px; }
 .planet-radar .board-head { margin-bottom: 20px; }
 .board-head p { margin: 0; }
-.board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; align-items: start; }
+.board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.board > section { padding: 22px 18px 10px; background: color-mix(in srgb, var(--surface) 55%, var(--bg)); border: 1px solid var(--rule-2); border-radius: var(--r-lg); }
 .planet-radar .board h2 { display: flex; padding: 0 6px; justify-content: space-between; margin-bottom: 18px; }
 .strip-top { display: grid; grid-template-columns: minmax(0, 1fr) 104px 80px 142px 40px; min-height: 76px; }
 .planet-radar .strip-top > * { margin: 0; padding: 10px 14px; display: flex; flex-direction: column; justify-content: center; line-height: 1.3; font-size: 16px; }
@@ -265,11 +266,11 @@
   .planet-radar .family { font-size: 14.5px; } .planet-radar .family a { padding: 6px; }
   .planet-radar .subnav a { padding: 0 9px; font-size: 15.5px; }
   .pan { padding: 22px 20px 24px; } .planet-radar .item, .planet-radar main details.item { padding: 18px; }
-  .board { gap: 26px; } .strip-more { padding: 18px 18px 20px; } .planet-radar input[type=file] { width: 100%; }
-  .strip-top { grid-template-columns: minmax(0, 1fr) 104px 42px; }
+  .board { gap: 22px; } .board > section { padding: 18px 8px 4px; } .strip-more { padding: 18px 18px 20px; } .planet-radar input[type=file] { width: 100%; }
+  .strip-top { grid-template-columns: minmax(0, 1fr) 92px 38px; }
   .planet-radar .strip-top > h3 { grid-column: 1 / 3; padding: 14px 14px 2px 20px; } .planet-radar .strip-top > .more-toggle { grid-column: 3; grid-row: 1; }
   .planet-radar .strip-top > .latest { display: none; } .strip .narrow { display: inline; }
-  .planet-radar .strip-top > .verdict { grid-column: 1; grid-row: 2; padding: 4px 0 14px 40px; } .planet-radar .strip-top > label { grid-column: 2 / 4; grid-row: 2; }
+  .planet-radar .strip-top > .verdict { grid-column: 1; grid-row: 2; padding: 4px 0 14px 40px; font-size: 15px; letter-spacing: 0; } .planet-radar .strip-top > label { grid-column: 2 / 4; grid-row: 2; }
   .agent-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .planet-radar th, .planet-radar td { padding-right: 14px; }
   .planet-radar .cal { border-spacing: 3px; } .cal th:first-child { width: 46px; } .planet-radar .cal tbody th { font-size: 14.5px; } .cal small span { display: none; }

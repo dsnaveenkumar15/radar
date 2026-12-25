@@ -18,7 +18,7 @@ PLANETS = {
         "lede": "Set the version you use. Radar compares it with the latest one. On the radar, closer to the centre means "
                 "more can break.",
         "action": ("Check my code", "/upgrade"),
-        "theme": {"default": "light", "css": "/static/themes/radar/theme.css?v=14", "mark": "/static/themes/radar/mark.svg",
+        "theme": {"default": "light", "css": "/static/themes/radar/theme.css?v=15", "mark": "/static/themes/radar/mark.svg?v=2",
                   "preload": ["/static/fonts/instrument-sans-latin.woff2"]},
         "steps": [("Give Radar your versions", "A dependency file, a GitHub repo, or pick them by hand."),
                   ("Versions are compared", "Your versions are matched against every release Radar has compared."),
