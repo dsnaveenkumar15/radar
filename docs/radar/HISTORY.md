@@ -31,6 +31,7 @@ detail.
 | 2026-12-25 | Rebuilt pages: first page "Libraries" with a turning radar and strips by version, a page per library with every change between two versions, "Check my code" with file and repo side by side, a calendar of digests, plain words everywhere. Fixed on the way: the agent's patch lost the indentation of the changed lines; a change was counted once per import path; `upgrade.json` had only the first names of each diff and gaps between versions, now it has every version and name |
 | 2026-12-25 | New colours: white top, light blue radar, more space on every page. The "Digest" tab is now called "Updates"; the addresses stay the same |
 | 2026-12-25 | The top area of the first page is a quarter smaller, so the library board shows earlier |
+| 2026-12-25 | Folder tabs in the top bar (the active tab opens into the page), and the radar circle is lines only, on the page colour. The light/dark button is round again in dark mode |
 
 ## Open items
 

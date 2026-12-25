@@ -76,7 +76,7 @@ def test_radar_text_meets_aa_on_its_softer_grounds_and_on_the_bar_and_band():
         for ink, ground in (("muted", "surface-2"), ("muted", "accent-soft"), ("muted", "rack"), ("ink", "rack"), ("ok", "ok-soft"),
                             ("warn", "warn-soft"), ("bad", "bad-soft"), ("ink", "bad-soft"), ("ink", "ok-soft"),
                             ("ink-2", "bar"), ("muted", "bar"), ("ink", "tab"), ("ink", "tab-hover"), ("ink", "band"), ("muted", "band"),
-                            ("dot-clear", "disc-1"), ("dot-alert", "disc-1"), ("dot-break", "disc-1")):
+                            ("ink-2", "tab-hover"), ("dot-clear", "band"), ("dot-alert", "band"), ("dot-break", "band")):
             ratio = contrast(mode[ink], mode[ground])
             assert ratio >= 4.5, f"--{ink} on --{ground} is {ratio:.2f}:1"
         assert contrast("#12233A", mode["amber"]) >= 4.5   # dark text on amber: button, calendar day
