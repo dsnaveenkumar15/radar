@@ -90,8 +90,8 @@ $env:DB_PATH = "data\radar.db"; $env:DATA_ROOT = "data\radar-published"
 # then open http://radar.localhost:8000/
 ```
 
-- **Look:** Radar has its own theme pack in `web/static/themes/radar/`: a dark band with a round, turning radar, white strips on a
-  light rack, Barlow type; amber means breaking, red means security. `web/planets.py` turns it on (`theme`); `base.html` loads it
+- **Look:** Radar has its own theme pack in `web/static/themes/radar/`: a white band with a round, turning radar,
+  white cards, Instrument Sans type; amber means breaking, red means security. `web/planets.py` turns it on (`theme`); `base.html` loads it
   after `site.css` and sets the mode (light) used when a visitor has not picked one.
 
 ### Radar v1.1
