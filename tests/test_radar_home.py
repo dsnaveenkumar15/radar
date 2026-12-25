@@ -67,7 +67,7 @@ def test_the_first_page_sorts_the_libraries_into_two_groups(tmp_path):
 
 def test_the_first_page_names_the_digest_of_the_day(tmp_path):
     html = site(tmp_path).get("/").text
-    assert "Digest for 2 October:" in html and 'href="/c/2026-10-02/c1"' in html and 'href="/digest"' in html
+    assert "Updates for 2 October:" in html and 'href="/c/2026-10-02/c1"' in html and 'href="/digest"' in html
 
 
 def test_without_library_data_the_first_page_explains_radar_and_claims_nothing(tmp_path):
@@ -148,9 +148,9 @@ def test_the_calendar_puts_each_digest_on_its_weekday():
 
 def test_an_empty_digest_says_that_nothing_was_important(tmp_path):
     html = site(tmp_path, clusters=[]).get("/digest").text
-    assert "Nothing important that day." in html and "Digest for 2 October" in html
+    assert "Nothing important that day." in html and "Updates for 2 October" in html
 
 
 def test_dated_digest_pages_show_the_same_layout(tmp_path):
     html = site(tmp_path).get("/digests/2026-10-02").text
-    assert 'id="c1"' in html and "Digest for 2 October" in html and 'id="board"' not in html
+    assert 'id="c1"' in html and "Updates for 2 October" in html and 'id="board"' not in html

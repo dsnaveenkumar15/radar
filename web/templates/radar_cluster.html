@@ -5,7 +5,7 @@
 {% block heading %}{{ c.title }}{% endblock %}
 {% block lead %}{{ c.impact | capitalize }} change, {{ d.date | longdate }}. Signal {{ c.signal.score }} of 100 (<a href="/sources#ranking">how Radar ranks</a>).{% endblock %}
 {% block content %}
-<p><a href="/digests/{{ d.date }}">Back to the digest for {{ d.date | longdate }}</a></p>
+<p><a href="/digests/{{ d.date }}">Back to the updates for {{ d.date | longdate }}</a></p>
 {% for e in errata %}<div class="notice"><strong>Correction ({{ e.created_at | date }}).</strong> {{ e.text }}</div>{% endfor %}
 {% for u in updates %}<div class="notice"><strong>Updated.</strong> {{ u.text }}{% set link = (u.url or "")|safe_url %}{% if link %} <a href="{{ link }}" rel="nofollow noopener">more</a>{% endif %}</div>{% endfor %}
 {% if c.synthesis %}

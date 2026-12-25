@@ -1,12 +1,12 @@
 {% extends "radar_base.html" %}
 {% import "radar_macros.html" as m %}
-{% block title %}Past digests · {{ meta.name }}{% endblock %}
-{% block heading %}Past digests{% endblock %}
-{% block lead %}{% if weeks %}{{ breaking_days }} of {{ days }} days had breaking changes.{% else %}No digests yet.{% endif %}{% endblock %}
+{% block title %}Past updates · {{ meta.name }}{% endblock %}
+{% block heading %}Past updates{% endblock %}
+{% block lead %}{% if weeks %}{{ breaking_days }} of {{ days }} days had breaking changes.{% else %}No updates yet.{% endif %}{% endblock %}
 {% block content %}
 {% if weeks %}
 <div class="two wide-left">
-<section class="pan" aria-labelledby="h-cal"><h2 id="h-cal">Every digest</h2>
+<section class="pan" aria-labelledby="h-cal"><h2 id="h-cal">Every day</h2>
   <p class="muted">Amber means a breaking change, with the number for that day. Open a day to read it.</p>
   <table class="cal"><thead><tr><th scope="col"><span class="visually-hidden">Week of</span></th>{% for x in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] %}<th scope="col">{{ x }}</th>{% endfor %}</tr></thead>
   <tbody>{% for w in weeks %}<tr><th scope="row">{{ w.label }}</th>{% for e in w.days %}<td>{% if e %}<a href="/digests/{{ e.date }}"{% if e.breaking %} class="brk"{% endif %} title="{{ e.long }}: {{ m.plural(e.updates, "update") }}, {{ e.breaking }} breaking" aria-label="{{ e.long }}, {{ m.plural(e.updates, "update") }}, {{ e.breaking }} breaking">{{ e.day }}{% if e.breaking %}<small>{{ e.breaking }}<span> break</span></small>{% endif %}</a>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table>

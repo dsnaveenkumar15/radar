@@ -3,13 +3,13 @@
 {% macro labels(c) %}{% for t in c.affects %}<span>{{ t }}</span>{% endfor %}{% if c.id in corrected %}<span class="badge">corrected</span>{% endif %}{% if c.id in updated %}<span class="badge">updated</span>{% endif %}{% endmacro %}
 {% macro body(c) %}{% if c.synthesis %}<p>{{ c.synthesis.what_changed | code }}</p>
   <p><b>What to do:</b> {{ c.synthesis.action | code }}</p>{% else %}<p class="muted">No written summary. Sources: {% for i in c["items"][:3] %}{{ i.title }}{% if not loop.last %}; {% endif %}{% endfor %}</p>{% endif %}{% endmacro %}
-{% block title %}Digest {{ d.date }} · {{ meta.name }}{% endblock %}
-{% block heading %}Digest for {{ d.date | longdate }}{% endblock %}
+{% block title %}Updates {{ d.date }} · {{ meta.name }}{% endblock %}
+{% block heading %}Updates for {{ d.date | longdate }}{% endblock %}
 {% block lead %}What changed in AI libraries that day, collected from {{ d.sources.checked }} of {{ d.sources.total }} sources.{% endblock %}
 {% block content %}
-{% if d.status == "partial" %}<div class="notice"><strong>Partial digest.</strong> Some official sources could not be checked{% if d.sources.failed %}: <span class="mono">{{ d.sources.failed | join(", ") }}</span>{% endif %}. Items from them may be missing.</div>{% endif %}
+{% if d.status == "partial" %}<div class="notice"><strong>Partial update.</strong> Some official sources could not be checked{% if d.sources.failed %}: <span class="mono">{{ d.sources.failed | join(", ") }}</span>{% endif %}. Items from them may be missing.</div>{% endif %}
 {% if d.synthesis != "complete" %}<div class="notice"><strong>{{ "No" if d.synthesis == "unsynthesized" else "Some" }} written summaries{{ "" if d.synthesis == "unsynthesized" else " are missing" }}.</strong> The model was not available. The labels and facts come from code, so they are still right.</div>{% endif %}
-{% if errata_total %}<p class="muted">{{ m.plural(errata_total, "correction") }} in this digest.</p>{% endif %}
+{% if errata_total %}<p class="muted">{{ m.plural(errata_total, "correction") }} on this page.</p>{% endif %}
 <p id="only-box" class="tick" hidden><label><input type="checkbox" id="only" autocomplete="off"> <span id="only-label"></span></label> <a id="only-choose" href="/upgrade" hidden>Choose mine</a></p>
 <section aria-labelledby="h-top"><h2 id="h-top">Important</h2>
   {% for c in important %}<article class="item {{ c.impact }}" id="{{ c.id }}" data-affects="{{ c.affects | join(" ") }}">

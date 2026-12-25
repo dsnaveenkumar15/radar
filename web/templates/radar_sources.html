@@ -15,10 +15,10 @@
     {% for k, points in method.signal.weights | dictsort(false, "value", true) %}<tr><td>{{ ranking[k][0] if k in ranking else k }}</td><td class="num">{{ points }}</td><td>{{ ranking[k][1] if k in ranking else method.signal[k] }}</td></tr>{% endfor %}</table></div>{% endif %}
   <h2>What Radar checks before it publishes</h2>
   <ul>{% for c in checks %}<li>{{ c }}</li>{% endfor %}</ul>
-  <p class="muted">A digest counts as full when at least 80% of the official sources could be checked.</p></section>{% endif %}
+  <p class="muted">A daily update counts as full when at least 80% of the official sources could be checked.</p></section>{% endif %}
 <div class="two">
 <section class="pan" id="subscribe"><h2>RSS feed</h2>
-  <p>Every update from the last {{ days }} digests, newest first. Add this address to any RSS reader.</p>
+  <p>Everything from the last {{ days }} daily updates, newest first. Add this address to any RSS reader.</p>
   {{ m.copy("feed-url", feed_url, "Feed address") }}
   <p><a href="/feed.xml">Open the raw feed</a></p></section>
 {% if mcp_url %}<section class="pan" id="mcp"><h2>Use Radar from your AI tool</h2>

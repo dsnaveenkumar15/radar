@@ -35,12 +35,12 @@ def published(settings):
 
 def test_the_menu_has_five_entries():
     assert [(href, label) for href, label, _ in nav("/")["main"]] == [
-        ("/", "Libraries"), ("/upgrade", "Check my code"), ("/digest", "Digest"), ("/ask", "Ask"), ("/sources", "Sources")]
+        ("/", "Libraries"), ("/upgrade", "Check my code"), ("/digest", "Updates"), ("/ask", "Ask"), ("/sources", "Sources")]
 
 
 @pytest.mark.parametrize("path, entry", [
-    ("/", "Libraries"), ("/library/pypi/mcp", "Libraries"), ("/digest", "Digest"), ("/archive", "Digest"), ("/trends", "Digest"),
-    ("/trends/2026-W39", "Digest"), ("/digests/2026-10-02", "Digest"), ("/c/2026-10-02/c1", "Digest"),
+    ("/", "Libraries"), ("/library/pypi/mcp", "Libraries"), ("/digest", "Updates"), ("/archive", "Updates"), ("/trends", "Updates"),
+    ("/trends/2026-W39", "Updates"), ("/digests/2026-10-02", "Updates"), ("/c/2026-10-02/c1", "Updates"),
     ("/upgrade", "Check my code"), ("/agent/runs/0123456789abcdef", "Check my code"),
     ("/ask", "Ask"), ("/sources", "Sources"),
 ])
@@ -54,8 +54,8 @@ def test_a_path_that_only_starts_like_an_entry_is_not_current():
 
 def test_only_the_digest_has_a_switch():
     sub = nav("/archive")["sub"]
-    assert sub["label"] == "Digest views"
-    assert sub["links"] == [("/digest", "Latest", False), ("/archive", "Past digests", True), ("/trends", "Trends", False)]
+    assert sub["label"] == "Updates views"
+    assert sub["links"] == [("/digest", "Latest", False), ("/archive", "Past updates", True), ("/trends", "Trends", False)]
     assert [here for _, _, here in nav("/digest")["sub"]["links"]] == [True, False, False]
     assert [here for _, _, here in nav("/trends/2026-W39")["sub"]["links"]] == [False, False, True]
     assert all(nav(path)["sub"] is None for path in ("/", "/upgrade", "/ask", "/sources", "/library/pypi/mcp"))
@@ -68,24 +68,24 @@ def test_a_single_digest_or_cluster_is_under_past_digests():
 
 def test_pages_render_the_menu_with_the_right_entry_current(published):
     c = client(published)
-    for path, entry in [("/", "Libraries"), ("/digest", "Digest"), ("/archive", "Digest"), ("/trends", "Digest"), ("/upgrade", "Check my code"),
+    for path, entry in [("/", "Libraries"), ("/digest", "Updates"), ("/archive", "Updates"), ("/trends", "Updates"), ("/upgrade", "Check my code"),
                         ("/ask", "Ask"), ("/sources", "Sources")]:
         links = main_links(c.get(path).text)
-        assert [label for _, label, _ in links] == ["Libraries", "Check my code", "Digest", "Ask", "Sources"], path
+        assert [label for _, label, _ in links] == ["Libraries", "Check my code", "Updates", "Ask", "Sources"], path
         assert [label for _, label, here in links if here] == [entry], path
 
 
 def test_digest_pages_carry_the_latest_past_trends_switch(published):
     c = client(published)
-    for path, here in [("/digest", "Latest"), ("/archive", "Past digests"), ("/trends", "Trends")]:
+    for path, here in [("/digest", "Latest"), ("/archive", "Past updates"), ("/trends", "Trends")]:
         links = switch_links(c.get(path).text)
-        assert [label for _, label, _ in links] == ["Latest", "Past digests", "Trends"], path
+        assert [label for _, label, _ in links] == ["Latest", "Past updates", "Trends"], path
         assert [label for _, label, current in links if current] == [here], path
 
 
 def test_the_digest_page_works_before_the_first_digest(settings):  # noqa: F811
     r = client(settings).get("/digest")
-    assert r.status_code == 200 and "No digest" in r.text
+    assert r.status_code == 200 and "No updates" in r.text
 
 
 def test_old_agent_address_goes_to_the_repo_half_of_check_my_code(published):
@@ -122,7 +122,7 @@ def test_sources_has_the_subscribe_box_even_without_source_data(published):
     html = client(published).get("/sources").text
     assert 'id="subscribe"' in html and 'id="feed-url"' in html and "radar.localhost/feed.xml" in html
     assert 'data-copy="feed-url"' in html and 'src="/static/radar-feed.js' in html
-    assert 'href="/feed.xml"' in html and "last 14 digests" in html
+    assert 'href="/feed.xml"' in html and "last 14 daily updates" in html
 
 
 def test_ask_fills_the_question_from_the_search_box_and_escapes_it(published):

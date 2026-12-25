@@ -65,7 +65,7 @@ def client(settings, host="radar.localhost"):
 
 
 def test_empty_state_before_the_first_digest(settings):
-    for path, text in (("/", "No library data yet"), ("/digest", "No digest published yet"), ("/archive", "No digests yet")):
+    for path, text in (("/", "No library data yet"), ("/digest", "No updates published yet"), ("/archive", "No updates yet")):
         r = client(settings).get(path)
         assert r.status_code == 200 and text in r.text, path
 
@@ -74,7 +74,7 @@ def test_the_digest_page_shows_the_latest_one_with_links_to_each_change(settings
     publish_digests(settings.data_root, digest("2026-10-01", [cluster("c9", "minor")]),
                     digest("2026-10-02", [cluster("c1", "breaking"), cluster("c2", "notable", synthesis=None)]))
     html = client(settings).get("/digest").text
-    assert "Digest for 2 October" in html and "17 of 17 sources" in html and 'href="/c/2026-10-02/c1"' in html
+    assert "Updates for 2 October" in html and "17 of 17 sources" in html and 'href="/c/2026-10-02/c1"' in html
     assert html.index('id="c1"') < html.index('id="c2"') and "c9" not in html
     assert "x 1.1.0 adds a required parameter" in html and "No written summary" in html      # c2 has no synthesis
     assert 'href="/archive"' in html
@@ -85,7 +85,7 @@ def test_partial_and_unsynthesized_digests_are_labeled(settings):
                                                sources={"checked": 12, "total": 17, "failed": ["gh-x", "hn"]},
                                                clusters=[cluster(synthesis=None)]))
     html = client(settings).get("/digest").text
-    assert "Partial digest" in html and "gh-x, hn" in html and "12 of 17 sources" in html
+    assert "Partial update" in html and "gh-x, hn" in html and "12 of 17 sources" in html
     assert "No written summaries" in html and "facts come from code" in html
 
 

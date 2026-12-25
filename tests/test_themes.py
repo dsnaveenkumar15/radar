@@ -10,7 +10,7 @@ PACKS = sorted(p.name for p in THEMES.iterdir() if (p / "theme.css").is_file()) 
 COLOURS = ["bg", "surface", "surface-2", "ink", "ink-2", "muted", "rule", "rule-2", "field", "accent", "accent-ink",
            "accent-soft", "ok", "ok-soft", "warn", "warn-soft", "bad", "bad-soft", "mark"]
 MODE_FREE = ["sans", "mono", "display", "r-sm", "r-md", "r-lg", "shadow-1", "shadow-2"]
-EXTRA = {"radar": ["rack", "amber", "clear", "alert"],
+EXTRA = {"radar": ["rack", "amber", "clear", "alert", "band", "bar", "tab", "tab-hover"],
          "trust": ["sev-critical", "sev-high", "sev-medium", "sev-low", "sev-high-soft"],
          "blueprints": ["port", "dot"]}
 TEXT_ON = ["ink", "ink-2", "muted", "accent", "ok", "warn", "bad"]          # read as text on bg and surface
@@ -71,18 +71,15 @@ def test_pack_stays_within_its_budgets(app):
 
 
 @pytest.mark.skipif(not (THEMES / "radar").is_dir(), reason="no Radar pack in this repository")
-def test_radar_text_meets_aa_on_its_softer_grounds_and_on_the_dark_bar():
+def test_radar_text_meets_aa_on_its_softer_grounds_and_on_the_bar_and_band():
     for mode in blocks("radar"):
         for ink, ground in (("muted", "surface-2"), ("muted", "accent-soft"), ("muted", "rack"), ("ink", "rack"), ("ok", "ok-soft"),
-                            ("warn", "warn-soft"), ("bad", "bad-soft"), ("ink", "bad-soft"), ("ink", "ok-soft")):
+                            ("warn", "warn-soft"), ("bad", "bad-soft"), ("ink", "bad-soft"), ("ink", "ok-soft"),
+                            ("ink-2", "bar"), ("muted", "bar"), ("ink", "tab"), ("ink", "tab-hover"), ("ink", "band"), ("muted", "band"),
+                            ("dot-clear", "disc-1"), ("dot-alert", "disc-1"), ("dot-break", "disc-1")):
             ratio = contrast(mode[ink], mode[ground])
             assert ratio >= 4.5, f"--{ink} on --{ground} is {ratio:.2f}:1"
-    css = (THEMES / "radar" / "theme.css").read_text(encoding="utf-8")
-    always_dark = dict(re.findall(r"--([\w-]+)\s*:\s*([^;]+);", re.search(r"\.planet-radar \.bar, \.planet-radar \.band\s*\{([^}]*)\}", css).group(1)))
-    bar = re.search(r"\.planet-radar \.bar \{ background: (#\w{6});", css).group(1)
-    for ground in (bar, always_dark["surface"]):
-        assert contrast(always_dark["ink-2"], ground) >= 4.5 and contrast(always_dark["muted"], ground) >= 4.5
-    assert contrast("#17272B", blocks("radar")[0]["amber"]) >= 4.5            # dark text on amber: button, calendar day
+        assert contrast("#12233A", mode["amber"]) >= 4.5   # dark text on amber: button, calendar day
 
 
 @pytest.mark.skipif(not (THEMES / "trust").is_dir(), reason="no Trust pack in this repository")

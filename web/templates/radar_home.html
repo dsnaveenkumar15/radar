@@ -25,5 +25,5 @@
 <section class="steps" aria-label="How Radar works"><ol>{% for title, text in meta.steps %}<li><h2>{{ title }}</h2><p>{{ text }}</p></li>{% endfor %}</ol></section>
 <p class="muted">No library data yet. Radar writes it overnight (IST).</p>
 {% endif %}
-{% if d %}<section class="today"><p><b>Digest for {{ d.date | longdate }}:</b> {% if top %}{% if top.impact == "minor" %}nothing important. The top item is {% endif %}<a href="/c/{{ d.date }}/{{ top.id }}">{{ top.title }}</a>{% if top.impact != "minor" %} ({{ top.impact }}){% endif %}.{% else %}nothing new that day.{% endif %}</p><p><a href="/digest">Read the digest</a></p></section>{% endif %}
+{% if d %}<section class="today"><p><b>Updates for {{ d.date | longdate }}:</b> {% if top %}{% if top.impact == "minor" %}nothing important. The top item is {% endif %}<a href="/c/{{ d.date }}/{{ top.id }}">{{ top.title }}</a>{% if top.impact != "minor" %} ({{ top.impact }}){% endif %}.{% else %}nothing new that day.{% endif %}</p><p><a href="/digest">Read all updates</a></p></section>{% endif %}
 {% endblock %}
