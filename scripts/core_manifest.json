@@ -52,6 +52,8 @@
     "tests/test_core_agent_runs.py",
     "tests/test_core_agent_structured.py",
     "web/control.py",
+    "web/control_runs.py",
+    "tests/test_core_owner_view.py",
     "web/mcp.py",
     "tests/test_web_mcp.py",
     "tests/test_core_agent_breaker.py",

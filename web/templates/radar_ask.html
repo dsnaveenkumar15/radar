@@ -7,7 +7,7 @@
   <div class="row"><input type="text" id="ask-q" name="question" maxlength="300" aria-label="Your question" placeholder="What broke in mcp since 2.0?" value="{{ q }}" data-from-site="{{ 1 if q else 0 }}" required>
   <button type="submit">Ask</button></div>
   {% with clears = "ask-result" %}{% include "radar_samples.html" %}{% endwith %}
-  <p class="muted">Questions about breaking changes and security are answered from Radar's own records, with no model. For anything else a model writes the answer from the archive, and every sentence needs a source or it is removed.</p>
+  <p class="muted">Questions about breaking changes and security are answered from Radar's own records, with no model. For anything else a model writes the answer from the archive, and every sentence needs a source or it is removed. Such a question is kept for 7 days, without your address, so the site owner can check the answers.</p>
 </form>
 <section id="ask-result" aria-live="polite"></section>
 <script src="/static/radar-ask.js?v=2"></script>

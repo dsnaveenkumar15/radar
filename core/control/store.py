@@ -70,7 +70,7 @@ def get(conn, key: str):
     return json.loads(row["value"]) if row else None
 
 
-def _record(conn, key, old, new, note, now):
+def record(conn, key, old, new, note, now):
     conn.execute("INSERT INTO control_changes(key, old, new, note, at) VALUES (?, ?, ?, ?, ?)",
                  (key, json.dumps(old), json.dumps(new), (note or "")[:300], now))
 
@@ -80,7 +80,7 @@ def set(conn, key: str, value, note: str, now: float, agents: set[str], options=
     old = get(conn, key)
     conn.execute("INSERT INTO control_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET "
                  "value=excluded.value, updated_at=excluded.updated_at", (key, json.dumps(clean), now))
-    _record(conn, key, old, clean, note, now)
+    record(conn, key, old, clean, note, now)
     return clean
 
 
@@ -88,7 +88,7 @@ def clear(conn, key: str, note: str, now: float) -> None:
     old = get(conn, key)
     if old is not None:
         conn.execute("DELETE FROM control_settings WHERE key=?", (key,))
-        _record(conn, key, old, None, note, now)
+        record(conn, key, old, None, note, now)
 
 
 def overrides(conn, prefix: str) -> dict:

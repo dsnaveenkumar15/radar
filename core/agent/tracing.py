@@ -9,6 +9,8 @@ import hashlib
 import os
 from contextlib import contextmanager
 
+from core.agent import recorder
+
 _tracer = None
 
 
@@ -75,8 +77,11 @@ def run(agent: str, mode: str, run_id: str):
                  run=hashlib.sha256(run_id.encode()).hexdigest()[:12])
 
 
+@contextmanager
 def node(name: str):
-    return _span(f"node {name}", node=name)
+    """The span of one step; the owner's recorder learns the step's name too."""
+    with recorder.step(name), _span(f"node {name}", node=name) as span:
+        yield span
 
 
 def chat(model: str, backup: bool, breaker: str | None):

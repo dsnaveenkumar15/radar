@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from core.control import brake, models, report, spend, store
+from core.control import brake, models, report, runs, spend, store
 from core.db import connect
 
 router = APIRouter()
@@ -47,7 +47,7 @@ def _env_models(cfg, field: str) -> list[str]:
 
 def _choices(conn, agent: dict, cfg) -> list[dict]:
     """The agent's model settings. A role with no .env model is not in use, so it is not offered."""
-    chosen = store.overrides(conn, agent["prefix"])
+    chosen, extra = store.overrides(conn, agent["prefix"]), models.tested(conn)
     out = []
     for field, title in agent["roles"].items():
         env = _env_models(cfg, field)
@@ -58,18 +58,16 @@ def _choices(conn, agent: dict, cfg) -> list[dict]:
             note = f"For public input the free {cfg.public_models[0]} is asked first. A model chosen here replaces it."
         elif models.FIELDS[field] in getattr(cfg, "no_backup", ()):
             note = "No backup: a report names the model it attacked."
-        out.append(models.choice(f"{agent['prefix']}.{field}", field, title, env, chosen.get(field), note))
+        out.append(models.choice(f"{agent['prefix']}.{field}", field, title, env, chosen.get(field), note, extra))
     return out
 
 
-def _clash(conn, agent: dict, cfg, field: str, value: str | None) -> bool:
+def _clash(conn, agent: dict, cfg, changes: dict) -> bool:
     """Would the change make one model do both jobs? The second model checks the first and is its backup."""
-    if field not in ("fast_model", "strong_model"):
-        return False
     env = {f: (_env_models(cfg, f) or [None])[0] for f in ("fast_model", "strong_model")}
     now = {f: store.overrides(conn, agent["prefix"]).get(f) or env[f] for f in env}
-    now[field] = value or env[field]
-    return now["fast_model"] == now["strong_model"] and env["fast_model"] != env["strong_model"]
+    now |= {f: v or env[f] for f, v in changes.items() if f in env}
+    return bool(set(changes) & set(env)) and now["fast_model"] == now["strong_model"] and env["fast_model"] != env["strong_model"]
 
 
 def _ask(request: Request, conn, now: float) -> dict | None:
@@ -80,7 +78,7 @@ def _ask(request: Request, conn, now: float) -> dict | None:
     cap = store.get(conn, "ask.daily_usd")
     return {"daily_usd": s.ask_daily_usd if cap is None else cap, "default_daily_usd": s.ask_daily_usd, "overridden": cap is not None,
             "model": models.choice("ask.model", "fast_model", "Model", [s.ask_model], store.get(conn, "ask.model"),
-                                   "If it fails or the limit is reached, the local model answers.")}
+                                   "If it fails or the limit is reached, the local model answers.", models.tested(conn))}
 
 
 def _effective(conn, agent: dict, cfg) -> dict:
@@ -97,6 +95,7 @@ def read(request: Request):
     conn = connect(request.app.state.settings.db_path)
     try:
         store.ensure(conn)
+        runs.clean(conn, getattr(request.app.state, "control_views", []), now)
         agents = []
         for a in _agents(request):
             a["store"].ensure_schema(conn)
@@ -113,7 +112,7 @@ def read(request: Request):
                           "daily_usd": env_batch_usd if cap is None else cap, "default_daily_usd": env_batch_usd,
                           "model": batch_model and (store.get(conn, "batch.model") or batch_model),
                           "choice": batch_model and models.choice("batch.model", "fast_model", "Model", [batch_model],
-                                                                  store.get(conn, "batch.model")),
+                                                                  store.get(conn, "batch.model"), extra=models.tested(conn)),
                           "days": spend.days(conn, now)},
                 "ask": _ask(request, conn, now),
                 "global": {"brake_pct": store.get(conn, "global.brake_pct") or brake.DEFAULT_PCT,
@@ -140,7 +139,7 @@ def write(request: Request, change: Change):
         try:
             if prefix == "ask" and _ask(request, conn, now) is None:
                 raise ValueError("this app has no question box on OpenRouter")
-            if agent and field in models.FIELDS and _clash(conn, agent, cfg, field, change.value):
+            if agent and field in models.FIELDS and _clash(conn, agent, cfg, {field: change.value}):
                 raise ValueError("the two models must be different, because the second one checks the first; change the other one first")
             if change.value is None:
                 store.check_key(change.key, set(agents))
@@ -148,7 +147,7 @@ def write(request: Request, change: Change):
             else:
                 env = {"batch": [os.environ.get("BATCH_MODEL", "")], "ask": [getattr(request.app.state.settings, "ask_model", "")]}
                 env_models = _env_models(cfg, field) if agent and field in models.FIELDS else env.get(prefix, [])
-                options = [m for m in models.allowed(field, env_models) if m] if any(env_models) else ()
+                options = [m for m in models.allowed(field, env_models, models.tested(conn)) if m] if any(env_models) else ()
                 store.set(conn, change.key, change.value, change.note, now, set(agents), options)
         except ValueError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)

@@ -70,6 +70,7 @@ def _wire_redteam(app: FastAPI, settings: Settings) -> None:
     from core.agent.gateway import chat_factory
     from core.agent.runs import Runner
     from core.github import GitHub
+    from trust.redteam import owner
     from trust.redteam import runs as rt_runs
     from web import trust_redteam
     app.state.redteam_config = rt_runs.load_config()
@@ -84,7 +85,7 @@ def _wire_redteam(app: FastAPI, settings: Settings) -> None:
     app.include_router(admin_trust.router)
     app.state.admin_sections["trust"] = admin_trust.section
     _control(app, settings, rt_runs.STORE, "redteam", "Red Team", "redteam_config", "redteam_runner",
-             {"fast_model": "Model under attack", "strong_model": "Judge model", "small_model": "Second model under attack"})
+             {"fast_model": "Model under attack", "strong_model": "Judge model", "small_model": "Second model under attack"}, owner, "redteam_factory")
     try:                                                 # a restart ends runs that were in flight; old runs expire
         conn = connect(settings.db_path)
         try:
@@ -98,7 +99,7 @@ def _wire_redteam(app: FastAPI, settings: Settings) -> None:
 
 
 def _control(app: FastAPI, settings: Settings, run_store, prefix: str, label: str, config_attr: str, runner_attr: str,
-             roles: dict[str, str]) -> None:
+             roles: dict[str, str], view, factory_attr: str) -> None:
     """Put one agent under the console's controls: effective settings, stop-all and the brake, live runs-at-once."""
     from core.control import agents as control_agents
 
@@ -109,7 +110,7 @@ def _control(app: FastAPI, settings: Settings, run_store, prefix: str, label: st
         finally:
             conn.close()
     control_agents.install(run_store, lambda: os.environ.get("OPENROUTER_API_KEY", ""))
-    control_agents.register(app, prefix, label, run_store, config_attr, roles)
+    control_agents.register(app, prefix, label, run_store, config_attr, roles, view, runner_attr, factory_attr)
     getattr(app.state, runner_attr).limit = concurrent
 
 
@@ -136,15 +137,19 @@ def _wire_radar(app: FastAPI, settings: Settings, homes: dict) -> None:
 
 def _wire_radar_agent(app: FastAPI, settings: Settings) -> None:
     from core.db import connect
+    from radar import ask_log
+    from radar.agent import owner
     from radar.agent import runs as agent_runs
+    from core.control import agents as control_agents
     from radar.agent.config import load_config
     from radar.agent.context import make_context_factory
     from web import radar_agent
     app.state.agent_config = load_config()
+    control_agents.show(app, "ask", "Question box", ask_log.STORE, "agent_config", ask_log, "agent_factory")
     app.state.agent_runner = agent_runs.Runner(settings.db_path, app.state.agent_config, make_context_factory(app, settings))
     app.include_router(radar_agent.router)
     _control(app, settings, agent_runs.STORE, "agent", "Upgrade agent", "agent_config", "agent_runner",
-             {"fast_model": "Research model", "strong_model": "Planning and report model"})
+             {"fast_model": "Research model", "strong_model": "Planning and report model"}, owner, "agent_factory")
     try:                                                 # a restart ends runs that were in flight; old runs expire
         conn = connect(settings.db_path)
         try:
@@ -158,6 +163,7 @@ def _wire_radar_agent(app: FastAPI, settings: Settings) -> None:
 
 
 def _wire_architect(app: FastAPI, settings: Settings) -> None:
+    from blueprints.architect import owner
     from blueprints.architect import runs as arch_runs
     from core.agent.gateway import chat_factory
     from core.agent.runs import Runner
@@ -168,7 +174,7 @@ def _wire_architect(app: FastAPI, settings: Settings) -> None:
     app.state.architect_runner = Runner(settings.db_path, app.state.architect_config, arch_runs.STORE, work, arch_runs.error_text)
     app.include_router(blueprints_architect.router)
     _control(app, settings, arch_runs.STORE, "architect", "Architect", "architect_config", "architect_runner",
-             {"fast_model": "Design model", "strong_model": "Review model"})
+             {"fast_model": "Design model", "strong_model": "Review model"}, owner, "architect_factory")
     try:                                                 # runs a restart cut off continue from their last step; old runs expire
         conn = connect(settings.db_path)
         try:
@@ -293,7 +299,9 @@ def create_app(settings: Settings) -> FastAPI:
     from web.admin import router as admin_router
     app.include_router(admin_router)
     from web.control import router as control_router
-    app.include_router(control_router)           # /internal/control: token-guarded, reached only by the console
+    from web.control_runs import router as control_runs_router
+    app.include_router(control_router)           # /internal/…: token-guarded, reached only by the console
+    app.include_router(control_runs_router)
 
     return app
 

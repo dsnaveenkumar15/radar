@@ -20,7 +20,7 @@
   <input id="repo-url" name="repo_url" type="text" inputmode="url" maxlength="300" placeholder="https://github.com/owner/repo" autocomplete="off">
   <p class="row"><button type="submit"{% if not available %} disabled{% endif %}>Run the agent</button> <span class="agent-avail {{ "is-on" if available else "is-off" }}">{{ "Live runs available today." if available else "Live runs are paused. Open a recorded run below." }}</span></p>
   <p id="agent-error" class="notice" role="alert" hidden></p>
-  <p class="muted">Public repositories only. A run costs at most ${{ "%.2f" | format(cfg.run_usd) }}, with {{ cfg.per_ip_day }} runs a day for each visitor. Your code is deleted after the run; the result is kept for {{ keep_days }} days.</p>
+  <p class="muted">Public repositories only. A run costs at most ${{ "%.2f" | format(cfg.run_usd) }}, with {{ cfg.per_ip_day }} runs a day for each visitor. Your code is deleted after the run. The lines the agent read stay in its run record for 7 days, for the site owner only; the result is kept for {{ keep_days }} days.</p>
 </form>
 </div>
 <section id="upgrade-result" aria-live="polite"></section>

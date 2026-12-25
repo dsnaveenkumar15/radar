@@ -9,7 +9,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from core.agent import tracing
+from core.agent import recorder, tracing
 from core.db import connect, tx
 
 SCHEMA = """
@@ -252,7 +252,7 @@ class Runner:
                 s.set_running(conn, run_id)
                 emit = lambda type, payload: s.add_event(conn, run_id, type, payload, time.time())  # noqa: E731
                 before = s.get_run(conn, run_id) or {"mode": "", "cost_usd": 0.0}
-                with tracing.run(s.p, before["mode"], run_id) as span:
+                with recorder.run(self.db_path, s.p, run_id), tracing.run(s.p, before["mode"], run_id) as span:
                     status, result = self.work(conn, run_id, emit)
                     after = s.get_run(conn, run_id) or before
                     span.set(status=status, cost=after["cost_usd"] - before["cost_usd"])      # a resumed run is a new trace

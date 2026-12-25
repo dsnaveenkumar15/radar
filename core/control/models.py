@@ -10,19 +10,33 @@ MAIN = {"deepseek/deepseek-v4.1-flash": ("DeepSeek V4.1 Flash", 0.13, 0.59),
 SMALL = {"meta-llama/llama-3.1-8b-instruct": ("Llama 3.1 8B", 0.02, 0.04),
          "mistralai/ministral-3b-2512": ("Ministral 3B", 0.10, 0.10),
          "openai/gpt-oss-20b": ("GPT-OSS 20B", 0.03, 0.13)}
+TESTED = """CREATE TABLE IF NOT EXISTS control_models(model TEXT PRIMARY KEY, label TEXT NOT NULL, usd_in REAL, usd_out REAL,
+  ok INTEGER NOT NULL, at REAL NOT NULL)"""
 FIELDS = {"fast_model": "fast_models", "strong_model": "strong_models", "small_model": "small_models"}      # setting -> config list
 
 
-def allowed(field: str, env_models: list[str]) -> list[str]:
-    """What a setting accepts: the .env models first, then the list above."""
-    return list(dict.fromkeys([*env_models, *(SMALL if field == "small_model" else MAIN)]))
+def tested(conn) -> dict:
+    """Models from OpenRouter's whole list that passed the owner's test: id -> (label, price in, price out)."""
+    conn.execute(TESTED)
+    return {r["model"]: (r["label"], r["usd_in"], r["usd_out"]) for r in conn.execute("SELECT * FROM control_models WHERE ok=1 ORDER BY at")}
 
 
-def choice(key: str, field: str, title: str, env_models: list[str], chosen: str | None, note: str = "") -> dict:
+def remember(conn, model: str, label: str, usd_in: float, usd_out: float, ok: bool, now: float) -> None:
+    conn.execute(TESTED)
+    conn.execute("INSERT OR REPLACE INTO control_models(model, label, usd_in, usd_out, ok, at) VALUES (?,?,?,?,?,?)",
+                 (model, label, usd_in, usd_out, int(ok), now))
+
+
+def allowed(field: str, env_models: list[str], extra=()) -> list[str]:
+    """What a setting accepts: the .env models first, then the list above, then the models the owner tested (`extra`)."""
+    return list(dict.fromkeys([*env_models, *(SMALL if field == "small_model" else MAIN), *extra]))
+
+
+def choice(key: str, field: str, title: str, env_models: list[str], chosen: str | None, note: str = "", extra: dict | None = None) -> dict:
     """One setting as the console shows it."""
-    options = []
-    for m in allowed(field, env_models):
-        label, tokens_in, tokens_out = {**MAIN, **SMALL}.get(m, (m, None, None))
+    options, extra = [], extra or {}
+    for m in allowed(field, env_models, extra):
+        label, tokens_in, tokens_out = {**extra, **MAIN, **SMALL}.get(m, (m, None, None))
         options.append({"id": m, "label": label, "usd_in": tokens_in, "usd_out": tokens_out, "in_env": m in env_models})
     default = env_models[0] if env_models else None
     return {"key": key, "label": title, "value": chosen or default, "default": default, "overridden": chosen is not None,

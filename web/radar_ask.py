@@ -1,12 +1,16 @@
 """Ask Radar endpoints. Structured questions never touch Ollama; open ones run inside the shared gate."""
+import sqlite3
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 import httpx
 from pydantic import BaseModel, Field
 
+from core.control import prompts
 from core.control.spend import CappedBackend
 from core.openrouter import OpenRouterBackend
 from radar import ask as ask_engine
+from radar import ask_log
 from radar import store as radar_store
 from web import radar_samples
 from web.radar_site import radar_db, radar_only
@@ -26,6 +30,13 @@ def hosted_backend(conn, settings, inner=None):
     inner = inner or OpenRouterBackend(settings.ask_model, settings.openrouter_key, client=CLIENT)
     return CappedBackend(conn, inner, settings.openrouter_key, settings.ask_daily_usd, cap_setting="ask.daily_usd",
                          model_setting="ask.model")
+
+
+def _live_prompt(conn) -> tuple[int, str]:
+    try:
+        return prompts.live(conn, "ask.answer")
+    except (sqlite3.Error, ValueError):                  # the owner's text is a bonus: the question is answered either way
+        return 0, ask_engine.SYSTEM
 
 
 class AskRequest(BaseModel):
@@ -50,5 +61,9 @@ def api_ask(request: Request, body: AskRequest, conn=Depends(radar_db)):
     if intent:
         return ask_engine.answer_structured(conn, intent)
     backend = hosted_backend(conn, state.settings) or state.check_backend
+    version, system = _live_prompt(conn)
+    log = ask_log.AskLog(question, version)
     with state.ollama_gate.slot():
-        return ask_engine.open_answer(conn, question, state.ask_embedder, backend)
+        answer = ask_engine.open_answer(conn, question, state.ask_embedder, backend, system, log)
+    log.write(conn, answer)
+    return answer

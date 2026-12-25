@@ -4,6 +4,7 @@ import json
 import math
 import re
 import sqlite3
+import time
 
 from pydantic import BaseModel, Field
 
@@ -156,6 +157,7 @@ def answer_structured(conn, intent: dict) -> dict:
 
 
 def retrieve(conn, question: str, embedder) -> dict:
+    clock = [time.monotonic()]
     fts_ids: list[int] = []
     query = fts_query(question)
     if query:
@@ -165,23 +167,28 @@ def retrieve(conn, question: str, embedder) -> dict:
                 "LIMIT ?", (query, FTS_CANDIDATES))]
         except sqlite3.OperationalError:
             fts_ids = []
+    clock.append(time.monotonic())
     vector_ids: list[int] = []
-    best = 0.0
+    best, near, compared = 0.0, [], 0
     if embedder is not None:
         try:
             qvec = embedder.embed(["search_query: " + question])[0]
         except EmbedError:
             qvec = None
+        clock.append(time.monotonic())
         if qvec:
             scored = []
             for r in conn.execute("SELECT item_id, vector FROM radar_embeddings ORDER BY item_id DESC LIMIT ?",
                                   (VECTOR_WINDOW,)):
+                compared += 1
                 sim = cosine(qvec, unpack(r["vector"]))
                 if sim >= VECTOR_MIN:
                     scored.append((sim, r["item_id"]))
             scored.sort(reverse=True)
             vector_ids = [i for _, i in scored[:VECTOR_CANDIDATES]]
             best = scored[0][0] if scored else 0.0
+            near = [(1 - sim, i) for sim, i in scored[:VECTOR_CANDIDATES]]
+    searched = (time.monotonic() - clock[-1]) * 1000 if near or compared else 0.0
     terms = fts_terms(question)
     rows = {i: conn.execute("SELECT title, body FROM radar_items WHERE id=?", (i,)).fetchone() for i in fts_ids}
     covering = [i for i in fts_ids if rows[i] is not None and _covers(terms, rows[i])]
@@ -199,7 +206,10 @@ def retrieve(conn, question: str, embedder) -> dict:
         if row is not None:
             items.append(dict(row))
     covered = any(i in covering for i in fts_ids[:5])
-    return {"items": items, "confident": covered or best >= CONFIDENT_COSINE}
+    words, embedded = (clock[1] - clock[0]) * 1000, (clock[2] - clock[1]) * 1000 if len(clock) > 2 else 0.0
+    return {"items": items, "confident": covered or best >= CONFIDENT_COSINE,
+            "search": {"near": near, "compared": compared, "words": fts_ids, "covering": covering,      # for the owner's console
+                       "ms": (embedded, searched, words)}}
 
 
 class AnswerSentence(BaseModel):
@@ -217,12 +227,12 @@ SYSTEM = ("You answer questions about AI-engineering news using only the numbere
           "the question, return an empty sentences list. Respond only with JSON matching the schema.")
 
 
-def build_prompt(question: str, items: list[dict]) -> Prompt:
+def build_prompt(question: str, items: list[dict], system: str = SYSTEM) -> Prompt:
     payload = {"question": question, "items": [{"id": f"i{i['id']}", "source": i["source"], "title": i["title"],
                                                 "text": i["body"][:ITEM_TEXT]} for i in items]}
     body = json.dumps(payload, indent=1, ensure_ascii=False).replace("</", "<\\/")
     body = body.encode("utf-8", "replace").decode("utf-8")
-    return Prompt("radar.ask", PROMPT_VERSION, SYSTEM, f"<untrusted_archive>\n{body}\n</untrusted_archive>")
+    return Prompt("radar.ask", PROMPT_VERSION, system, f"<untrusted_archive>\n{body}\n</untrusted_archive>")
 
 
 def validate_sentences(output: AnswerOutput, items: list[dict]) -> tuple[list[dict], int]:
@@ -238,15 +248,22 @@ def validate_sentences(output: AnswerOutput, items: list[dict]) -> tuple[list[di
     return kept, dropped
 
 
-def open_answer(conn, question: str, embedder, backend) -> dict:
+def open_answer(conn, question: str, embedder, backend, system: str = SYSTEM, log=None) -> dict:
+    """`system` is the owner's live prompt; `log` (radar.ask_log.AskLog) learns what was found and what the model said."""
     found = retrieve(conn, question, embedder)
+    if log:
+        log.found(found)
     if not found["confident"] or not found["items"]:
         return _none()
     if backend is None:
         return _result("unavailable", [], "The answering model is not available right now.")
+    prompt, at = build_prompt(question, found["items"], system), time.time()
+    told = lambda reply, error: log and log.answered(backend, prompt, AnswerOutput.model_json_schema(), reply, error, at)  # noqa: E731
     try:
-        output = complete(conn, backend, build_prompt(question, found["items"]), AnswerOutput)
-    except LLMError:
+        output = complete(conn, backend, prompt, AnswerOutput)
+        told(output.model_dump_json(), None)
+    except LLMError as exc:
+        told("", type(exc).__name__)
         return _result("unavailable", [], "The answering model is not available right now.")
     kept, dropped = validate_sentences(output, found["items"])
     note = f"{dropped} unsupported sentence(s) removed." if dropped else None
