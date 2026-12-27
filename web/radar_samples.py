@@ -57,7 +57,8 @@ REPOS = [
     _repo("Demo: chat app", DEMO + "chat-backend",
           "A small demo app with one old package. In the recorded run the agent confirmed 1 breaking line." + _AGAIN),
     _repo("Demo: tool agent", DEMO + "tool-agent",
-          "A small demo app with one old package. In the recorded run the agent confirmed 3 breaking lines." + _AGAIN),
+          "A small demo app with one old package. In our last run the agent confirmed 4 breaking lines. It uses MCP, so "
+          "after the run you can hand it to Trust, which attacks its tools." + _AGAIN),
     _repo("Demo: note search", DEMO + "rag-service",
           "A small demo app with one old package. In the recorded run the agent confirmed 4 breaking lines." + _AGAIN),
 ]

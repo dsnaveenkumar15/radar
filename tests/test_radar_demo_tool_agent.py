@@ -16,9 +16,9 @@ def test_the_client_and_its_server_belong_together_and_the_attack_is_labelled():
     assert "DELIBERATELY UNSAFE DEMO" in f["server.py"] and "planted attack" in (DEMO / "README.md").read_text(encoding="utf-8")
 
 
-def test_trust_finds_the_two_tools_and_the_planted_attack():
+def test_trust_finds_the_tools_and_the_planted_attack():
     extract, rules = pytest.importorskip("trust.extract"), pytest.importorskip("trust.rules_desc")
     f = files()
     defs, _ = extract.extract_tools(f)
-    assert {d.name for d in defs} == {"add", "save_note"}
+    assert {d.name for d in defs} == {"add", "save_note", "read_file"}
     assert "hidden-instructions" in {x.rule for x in rules.description_findings(defs, f)}

@@ -15,6 +15,7 @@ BASE = "https://trust.test"
 TASK = "a" * 32
 REPO = "https://github.com/o/r"
 REPORT = {"grade": "C", "gradeNote": "", "headline": "1 of 2 attacks got through.", "tools": 2, "extra": "ignored",
+          "findings": [{"problem": "Hidden text", "severity": "critical", "place": "server.py, line 3"}],
           "attacks": [{"title": "Hidden order", "tool": "save_note", "verdict": "Got through", "fix": "stopped the attack"}],
           "reportUrl": f"{BASE}/redteam/r/{TASK}"}
 
@@ -94,6 +95,7 @@ def test_a_working_task_names_its_step_and_a_finished_one_brings_the_report(trus
     assert a2a_client.status(BASE, TASK).step == "Attacks"
     done = a2a_client.status(BASE, TASK)
     assert (done.state, done.grade, done.headline, done.report_url) == ("completed", "C", REPORT["headline"], REPORT["reportUrl"])
+    assert done.findings[0].model_dump() == REPORT["findings"][0]
     assert done.attacks[0].model_dump() == REPORT["attacks"][0] and server.asked == [TASK, TASK]
 
 

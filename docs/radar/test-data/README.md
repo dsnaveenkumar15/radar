@@ -38,7 +38,7 @@ data grows and a model decides.
 | Repo | Recorded result |
 |---|---|
 | https://github.com/dsnaveenkumar15/upgrade-demo-chat-backend | 1 breaking line confirmed |
-| https://github.com/dsnaveenkumar15/upgrade-demo-tool-agent | 3 breaking lines confirmed |
+| https://github.com/dsnaveenkumar15/upgrade-demo-tool-agent | 4 breaking lines confirmed (2026-12-27), and the handover to Trust is offered |
 | https://github.com/dsnaveenkumar15/upgrade-demo-rag-service | 4 breaking lines confirmed |
 
 A live scan can take a few minutes. "Recorded runs" on the same page plays back finished runs at no cost.

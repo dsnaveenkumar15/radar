@@ -166,6 +166,14 @@
     return li;
   }
 
+  function findingItem(f) {
+    const li = el("li");
+    li.append(el("b", null, f.severity ? f.severity[0].toUpperCase() + f.severity.slice(1) : "Problem"), `: ${f.problem}`);
+    if (f.place) li.append(" ", el("code", null, f.place));
+    return li;
+  }
+  const listOf = (items) => { const ul = el("ul", "changes"); ul.append(...items); return ul; };
+
   function showHandover(h) {
     const form = document.getElementById("handover-form"), box = document.getElementById("handover-state");
     const open = h.state === "submitted" || h.state === "working", ask = ["offer", "rejected", "failed"].includes(h.state);
@@ -179,9 +187,10 @@
       if (h.reason) out.push(el("p", "notice", h.reason));
       later(3);
     } else if (h.state === "completed") {
-      out.push(el("h3", null, h.grade ? `Trust's grade: ${h.grade}` : "No grade"), el("p", null, h.headline));
+      out.push(el("h3", null, h.grade ? `Trust's grade: ${h.grade}` : "No grade from Trust"), el("p", null, h.headline));
       if (h.grade_note) out.push(el("p", "muted", h.grade_note));
-      if (h.attacks.length) { const ul = el("ul", "changes"); ul.append(...h.attacks.map(attackItem)); out.push(ul); }
+      if (h.attacks.length) out.push(el("h3", null, "Attacks on real models"), listOf(h.attacks.map(attackItem)));
+      if ((h.findings || []).length) out.push(el("h3", null, "Problems in the tools' text, found by fixed rules"), listOf(h.findings.map(findingItem)));
       if (h.report_url) {
         const a = el("a", "btn btn-quiet", "Open the full report on Trust"), p = el("p", "row");
         a.href = h.report_url;

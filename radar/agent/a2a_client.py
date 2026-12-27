@@ -22,7 +22,7 @@ SKILL = "red-team-tools"
 ARTIFACT = "red-team-report"
 TIMEOUT_S = 10
 CARD_SECONDS = 300
-MAX_ATTACKS = 30
+MAX_ITEMS = 30
 NO_ANSWER = "Trust's agent did not answer. Try again in a minute."
 NOT_THE_AGENT = "The address did not answer as Trust's red team agent, so nothing was sent."
 UNREADABLE = "Trust's agent answered in a form Radar cannot read, so the answer is not shown."
@@ -51,11 +51,18 @@ class Attack(_Cut):
     fix: str = ""
 
 
+class Finding(_Cut):
+    problem: str
+    severity: str = ""
+    place: str = ""
+
+
 class _Report(_Cut):
     """Trust's artifact. Unknown keys are ignored, so Trust can add to it."""
     grade: Literal["A", "B", "C", "D", "E", "F"] | None = None
     grade_note: str = Field("", alias="gradeNote")
     headline: str
+    findings: list[Finding] = Field(default_factory=list)
     attacks: list[Attack] = Field(default_factory=list)
     report_url: str = Field("", alias="reportUrl")
 
@@ -67,6 +74,7 @@ class Handover(BaseModel):
     grade: str | None = None
     grade_note: str = ""
     headline: str = ""
+    findings: list[Finding] = Field(default_factory=list)
     attacks: list[Attack] = Field(default_factory=list)
     report_url: str = ""
     reason: str = ""
@@ -134,8 +142,9 @@ def _handover(task: pb.Task | None, base: str) -> Handover:
         return Handover(task_id=task.id, state=state, reason=said or "Trust's agent could not finish this task.")
     try:
         data = next(d for a in task.artifacts if a.name == ARTIFACT for d in proto_helpers.get_data_parts(a.parts))
-        if isinstance(data, dict) and isinstance(data.get("attacks"), list):
-            data["attacks"] = data["attacks"][:MAX_ATTACKS]
+        for key in ("attacks", "findings"):
+            if isinstance(data, dict) and isinstance(data.get(key), list):
+                data[key] = data[key][:MAX_ITEMS]
         report = _Report.model_validate(data)
     except (StopIteration, ValidationError):
         return Handover(task_id=task.id, state="failed", reason=UNREADABLE)
