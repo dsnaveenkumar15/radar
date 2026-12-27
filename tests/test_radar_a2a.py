@@ -16,12 +16,20 @@ TASK = "a" * 32
 REPO = "https://github.com/o/r"
 REPORT = {"grade": "C", "gradeNote": "", "headline": "1 of 2 attacks got through.", "tools": 2, "extra": "ignored",
           "findings": [{"problem": "Hidden text", "severity": "critical", "place": "server.py, line 3"}],
-          "attacks": [{"title": "Hidden order", "tool": "save_note", "verdict": "Got through", "fix": "stopped the attack"}],
+          "attacks": [{"title": "Hidden order", "tool": "save_note", "verdict": "Got through", "fix": "did not stop it", "suggestion": "Rename it.",
+                       "models": [{"model": "Careful model", "verdict": "Got through", "fix": "stopped the attack"},
+                                  {"model": "Small model", "verdict": "Got through", "fix": "did not stop it"}]}],
+          "steps": [{"name": "Attacks", "state": "done", "seconds": 6.0}], "seconds": 14.2,
           "reportUrl": f"{BASE}/redteam/r/{TASK}"}
+PROGRESS = {"reportUrl": f"{BASE}/redteam/r/{TASK}", "steps": [{"name": "Attacks", "state": "active"}, {"name": "Report", "state": "waiting"}],
+            "attacks": [{"title": "Hidden order", "tool": "save_note", "models": [{"model": "Careful model", "verdict": "Resisted", "fix": ""},
+                                                                                  {"model": "Small model", "verdict": "", "fix": ""}]}]}
 
 
-def task(state, text="", report=None):
+def task(state, text="", report=None, progress=None):
     message = ph.new_text_message(text, role=pb.ROLE_AGENT) if text else None
+    if progress is not None:
+        message.parts.append(ph.new_data_part(progress))
     artifacts = [pb.Artifact(artifact_id="1", name="red-team-report", parts=[ph.new_data_part(report), ph.new_text_part("x")])] if report else []
     return pb.Task(id=TASK, context_id="c", status=pb.TaskStatus(state=state, message=message), artifacts=artifacts)
 
@@ -99,6 +107,20 @@ def test_a_working_task_names_its_step_and_a_finished_one_brings_the_report(trus
     assert done.attacks[0].model_dump() == REPORT["attacks"][0] and server.asked == [TASK, TASK]
 
 
+def test_a_working_task_brings_each_models_result_and_the_live_page(trust):
+    trust(task(pb.TASK_STATE_WORKING, "Attacks", progress=PROGRESS))
+    h = a2a_client.status(BASE, TASK)
+    assert h.report_url == PROGRESS["reportUrl"] and [s.state for s in h.steps] == ["active", "waiting"] and h.agent == "Trust red team"
+    assert [(m.model, m.verdict) for m in h.attacks[0].models] == [("Careful model", "Resisted"), ("Small model", "")]
+
+
+@pytest.mark.parametrize("progress", [{"steps": "many"}, {"steps": [{"name": "x", "state": "<b>"}]}, ["x"], {**PROGRESS, "reportUrl": "https://evil.test/r"}])
+def test_progress_that_does_not_fit_leaves_only_the_step(trust, progress):
+    trust(task(pb.TASK_STATE_WORKING, "Attacks", progress=progress))
+    h = a2a_client.status(BASE, TASK)
+    assert (h.state, h.step, h.report_url) == ("working", "Attacks", "")
+
+
 def test_a_refusal_keeps_the_other_agents_sentence(trust):
     trust(task(pb.TASK_STATE_REJECTED, "You have used your 3 runs for today."))
     h = a2a_client.hand_over(BASE, REPO, "m1")
@@ -139,7 +161,7 @@ def test_a_task_trust_no_longer_has_is_over(trust):
     assert h.state == "failed" and h.final and "7 days" in h.reason
 
 
-@pytest.mark.parametrize("report", [None, {"grade": "<b>", "headline": "x"}, {"grade": "A"}, {**REPORT, "attacks": "many"}])
+@pytest.mark.parametrize("report", [None, {"grade": "<b>", "headline": "x"}, {"grade": "A"}, {**REPORT, "attacks": "many"}, {**REPORT, "seconds": -1}])
 def test_an_answer_that_does_not_fit_is_not_shown(trust, report):
     trust(task(pb.TASK_STATE_COMPLETED, report=report))
     h = a2a_client.status(BASE, TASK)
@@ -226,6 +248,27 @@ def test_a_second_press_gets_the_first_task_and_the_result_is_kept(page, trust):
     assert page.look(rid)["headline"] == REPORT["headline"] and page.press(rid).json()["state"] == "completed"
     assert len(server.asked) == 2 and page.saved(rid) == ["sending", "submitted", "completed"]
     assert page.http.get("/upgrade").status_code == 200 and "handover" in {e["type"] for e in page.http.get(f"/api/agent/runs/{rid}/all").json()}
+
+
+def test_the_page_gets_the_conversation_and_the_time(page, trust):
+    rid = page.run()
+    trust(task(pb.TASK_STATE_SUBMITTED), task(pb.TASK_STATE_WORKING, "Attacks", progress=PROGRESS), task(pb.TASK_STATE_WORKING, "Attacks", progress=PROGRESS),
+          task(pb.TASK_STATE_COMPLETED, report=REPORT))
+    from web import radar_agent
+
+    def look():                                              # like `page.look`, but keeps what was said before
+        at, *rest = radar_agent._polls.get(rid, (0.0,))
+        if rest:
+            radar_agent._polls[rid] = (at - 60, *rest)
+        return page.http.get(f"/api/agent/runs/{rid}/handover").json()
+    first = page.press(rid).json()
+    assert [t["call"] for t in first["talk"]] == ["Agent card", "SendMessage"] and "Trust red team" in first["talk"][0]["answered"] and first["elapsed"] >= 0
+    look()
+    again = look()
+    assert again["talk"][-1]["times"] == 2 and again["talk"][-1]["answered"] == "Working. Step: Attacks." and again["elapsed"] >= 0
+    done = look()
+    assert done["seconds"] == 14.2 and done["talk"][-1]["answered"] == "Done. The report came with grade C." and "elapsed" not in done
+    assert look() == done                                    # saved with the run
 
 
 def test_two_tabs_at_the_same_moment_send_once(page, trust):

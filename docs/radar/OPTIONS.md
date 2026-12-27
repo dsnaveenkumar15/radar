@@ -66,8 +66,8 @@ Old addresses still work: `/archive`, `/trends`, `/agent` (redirects to `/upgrad
   verifies every finding's quote against the real file**; then it writes the migration plan.
 - **Outputs:** the plan and findings on the run page, a downloadable patch (`patch.diff`) and an issue text (`issue.md`).
 - **Hand over to Trust:** offered after a finished run if the project uses MCP (`mcp`, `fastmcp` or `@modelcontextprotocol/sdk`). Tick
-  "I may test this repository", then Trust's red team attacks the project's tools and Radar shows its state, grade, attacks, what fixed rules found in the text, and a link to
-  the full report. Asked over A2A 1.0. It uses no model on Radar's side; Trust's limits apply, and all of Radar's visitors share them.
+  "I may test this repository", then Trust's red team attacks the project's tools. Radar shows it live: the steps, a table with each attack and each model's result, the time and a link to
+  watch it on Trust. Then grade, what Trust's fix changed, what fixed rules found in the text, and the conversation of the two agents. Asked over A2A 1.0. It uses no model on Radar's side; Trust's limits apply, and all of Radar's visitors share them.
 - **Recorded runs:** three demo repositories under `upgrade-demo-*` show finished runs without spending anything.
 - **Limits:** about $0.05, 60,000 tokens, 30 tool calls and 180 seconds per run, up to 8 candidates, 3 runs a day per
   visitor, 2 at once, a daily spend cap (live: $1.00). Public repositories only. Findings are kept 30 days; the code is

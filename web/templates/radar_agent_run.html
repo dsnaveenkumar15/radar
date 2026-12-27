@@ -12,15 +12,27 @@
     <p class="agent-top meta" id="agent-top"{% if not live %} hidden{% endif %}><span data-k="time">0 s</span><span data-k="tokens">0 tokens</span><span data-k="cost">$0.0000</span></p></section>
   <section id="agent-results" aria-live="polite" aria-label="Results"><p class="muted">{{ "The result appears here." if live else "Loading the result." }}</p></section>
 {% if handover %}
-  <section class="pan" id="handover" aria-labelledby="h-handover" hidden><h2 id="h-handover">Test its tools with Trust</h2>
+  <section class="pan hand" id="handover" aria-labelledby="h-handover" hidden><h2 id="h-handover">Test its tools with Trust</h2>
     <form id="handover-form" hidden>
       <p>This project uses MCP. Trust can attack its tools.</p>
       <p><label><input type="checkbox" id="handover-consent" required> I may test this repository.</label></p>
       <button type="submit">Hand over to Trust</button>
     </form>
-    <div id="handover-state" aria-live="polite"></div></section>
+    <div id="handover-state" aria-live="polite"></div>
+    <div id="handover-run" hidden>
+      <ol class="agent-steps" id="handover-steps" aria-label="Steps of Trust's agent"></ol>
+      <div class="hand-top"><b class="hand-grade" id="handover-grade" hidden></b>
+        <div><p id="handover-say" aria-live="polite"></p><p class="muted" id="handover-time"></p></div>
+        <a class="btn btn-quiet" id="handover-link" target="_blank" rel="noopener" hidden></a></div>
+      <div class="scroll" id="handover-table"></div>
+      <details id="handover-findings" hidden><summary></summary><ul class="changes"></ul></details>
+      <details id="handover-talk" hidden><summary>How the two agents talked</summary>
+        <p class="muted">Radar's agent asked Trust's agent over A2A, an open standard for agents.</p>
+        <div class="scroll"></div></details>
+      <p class="muted" id="handover-note"></p>
+    </div></section>
 {% endif %}
   <details class="pan"{% if live %} open{% endif %}><summary>Full log</summary><div id="agent-board" class="agent-board"></div><ol id="agent-trace" class="agent-trace"></ol></details>
 </div>
-<script src="/static/radar-agent.js?v=8"></script>
+<script src="/static/radar-agent.js?v=9"></script>
 {% endblock %}

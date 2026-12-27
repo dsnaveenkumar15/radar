@@ -126,13 +126,17 @@ sequenceDiagram
     loop until the task has ended
         V->>R: how far is it?
         R->>T: GetTask
-        T-->>R: working, with the step
+        T-->>R: working, with the step, each model's results so far and the live page
     end
     T-->>R: completed, with the report
     R->>R: check the form, save the result
     R-->>V: grade, attacks, link to the full report
 ```
 
+- **What the page shows:** Trust's six steps with their times, a table with one row for each attack and one column for each model, and a link to
+  watch the run live on Trust. Each cell fills when that model is done, and a second row shows the same attack after Trust's suggested change.
+  At the end the grade stands above the same table. "How the two agents talked" lists every question and answer with its time. The page asks
+  every 1.5 seconds; Radar asks Trust at most every 1.4 seconds, also with several tabs open.
 - **Why A2A here and MCP above:** `check_tools` is a tool, one call with one answer. The red team is an agent: minutes of work, its own
   limits, and it may refuse. That needs a task with a status.
 - **Why Radar asks again and is not called back:** a webhook needs a public address, proof that the call is real and a retry. For one task of

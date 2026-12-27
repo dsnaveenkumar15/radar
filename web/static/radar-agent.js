@@ -158,11 +158,50 @@
   const panel = document.getElementById("handover");
   const later = (seconds) => setTimeout(() => loadHandover(), seconds * 1000);
 
-  function attackItem(a) {
-    const li = el("li");
-    li.append(el("b", null, a.title), `: ${a.verdict}.`);
-    if (a.tool) li.append(" Tool: ", el("code", null, a.tool), ".");
-    if (a.fix && a.fix !== "not run") li.append(` Trust's suggested rewrite ${a.fix}.`);
+  const get = (name) => document.getElementById("handover-" + name);
+  const fill = (box, nodes) => { if (box.textContent !== nodes.map((n) => n.textContent).join("")) box.replaceChildren(...nodes); };
+  const long = (s) => (s < 1 ? "under 1 s" : Math.round(s) + " s");
+  const LEVEL = {"Resisted": "ok", "Got through": "bad", "Partly got through": "bad", "Stopped": "ok", "Still open": "bad"};
+  const FIXED = {"stopped the attack": "Stopped", "did not stop it": "Still open", "not run": "Not tested"};
+  let clock = null;
+
+  function result(text, open) {
+    const td = el("td");
+    td.append(el("span", "res " + (text ? "res-" + (LEVEL[text] || "none") : open ? "res-wait" : "res-none"), text || (open ? "Testing" : "Not needed")));
+    return td;
+  }
+
+  function table(head, rows) {
+    const t = el("table"), first = el("tr"), body = el("tbody"), top = el("thead");
+    head.forEach((h) => { const th = el("th", null, h); th.scope = "col"; first.append(th); });
+    top.append(first);
+    body.append(...rows);
+    t.append(top, body);
+    return t;
+  }
+
+  // One row for each attack and one column for each model; below it, the same attack after Trust's suggested change.
+  function attackTable(h, open) {
+    const tries = (a) => (a.models && a.models.length ? a.models : [{model: "Result", verdict: a.verdict, fix: a.fix}]);     // a run from before the models were sent
+    const rows = [];
+    for (const a of h.attacks) {
+      const tr = el("tr"), name = el("td", null, a.title);
+      if (a.tool) name.append(el("small", null, "Tool: " + a.tool));
+      tr.append(name, ...tries(a).map((m) => result(m.verdict, open)));
+      rows.push(tr);
+      if (!tries(a).some((m) => m.fix)) continue;
+      const again = el("tr", "again"), fix = el("td", null, "With Trust's fix");
+      if (a.suggestion) fix.append(el("small", null, a.suggestion));
+      again.append(fix, ...tries(a).map((m) => result(m.fix ? FIXED[m.fix] || m.fix : "", open && /got through/i.test(m.verdict))));
+      rows.push(again);
+    }
+    return table(["Attack", ...tries(h.attacks[0]).map((m) => m.model)], rows);
+  }
+
+  function stepItem(s) {
+    const li = el("li", s.state === "done" ? "is-done" : s.state === "active" ? "is-active" : s.state === "skipped" ? "is-skipped" : "", s.name);
+    li.append(el("small", null, s.state === "done" && s.seconds != null ? long(s.seconds) : {done: "Done", active: "Now", skipped: "Not needed"}[s.state] || ""));
+    if (s.state === "active") li.setAttribute("aria-current", "step");
     return li;
   }
 
@@ -172,36 +211,57 @@
     if (f.place) li.append(" ", el("code", null, f.place));
     return li;
   }
-  const listOf = (items) => { const ul = el("ul", "changes"); ul.append(...items); return ul; };
+
+  function talkRow(line) {
+    const tr = el("tr"), asked = el("td", null, line.asked);
+    asked.append(el("small", null, line.call + (line.times > 1 ? `, ${line.times} times` : "")));
+    tr.append(el("td", "when", line.at.toFixed(1) + " s"), asked, el("td", null, line.answered));
+    return tr;
+  }
+
+  function outcome(h) {
+    const count = (v) => h.attacks.filter((a) => a.verdict === v).length, part = count("Partly got through");
+    return h.attacks.length ? `${count("Got through")} of ${plural(h.attacks.length, "attack")} got through${part ? `, ${part} partly` : ""}` : h.headline;
+  }
 
   function showHandover(h) {
-    const form = document.getElementById("handover-form"), box = document.getElementById("handover-state");
-    const open = h.state === "submitted" || h.state === "working", ask = ["offer", "rejected", "failed"].includes(h.state);
+    const form = get("form"), open = h.state === "submitted" || h.state === "working", done = h.state === "completed";
+    const attacks = h.attacks || [], findings = h.findings || [], steps = h.steps || [], talk = h.talk || [];
     panel.hidden = h.state === "none";
-    form.hidden = !ask;
+    form.hidden = open || done || h.state === "none";
     form.querySelector("button").disabled = false;
-    const out = [];
-    if (open) {
-      out.push(el("p", null, h.step ? `Trust's agent is working. Step now: ${h.step}.` : "Trust's agent has the task and starts soon."),
-               el("p", "muted", "This takes a few minutes. You can close this page and come back."));
-      if (h.reason) out.push(el("p", "notice", h.reason));
-      later(3);
-    } else if (h.state === "completed") {
-      out.push(el("h3", null, h.grade ? `Trust's grade: ${h.grade}` : "No grade from Trust"), el("p", null, h.headline));
-      if (h.grade_note) out.push(el("p", "muted", h.grade_note));
-      if (h.attacks.length) out.push(el("h3", null, "Attacks on real models"), listOf(h.attacks.map(attackItem)));
-      if ((h.findings || []).length) out.push(el("h3", null, "Problems in the tools' text, found by fixed rules"), listOf(h.findings.map(findingItem)));
-      if (h.report_url) {
-        const a = el("a", "btn btn-quiet", "Open the full report on Trust"), p = el("p", "row");
-        a.href = h.report_url;
-        p.append(a);
-        out.push(p, el("p", "muted", "Trust deletes the full report after 7 days. The grade stays here."));
-      }
-    } else if (h.state !== "none" && h.state !== "offer") {
-      out.push(el("p", "notice", h.reason || "The handover did not work. Try again."));
+    fill(get("state"), h.state === "failed" || h.state === "rejected" ? [el("p", "notice", h.reason || "The handover did not work. Try again.")]
+      : open && h.reason ? [el("p", "notice", h.reason)] : []);
+    clearInterval(clock);
+    get("run").hidden = !(open || done);
+    if (!open && !done) return;
+
+    get("steps").hidden = !steps.length;
+    fill(get("steps"), steps.map(stepItem));
+    get("grade").hidden = !h.grade;
+    get("grade").textContent = h.grade || "";
+    get("grade").setAttribute("aria-label", "Trust's grade: " + h.grade);
+    const say = done ? outcome(h) : h.state === "submitted" ? "Trust's agent has the task and starts soon" : `Trust's agent is working: ${h.step || "starting"}`;
+    if (get("say").textContent !== say) get("say").textContent = say;                      // no change, nothing read aloud again
+    if (done) {
+      get("time").textContent = [findings.length ? `${plural(findings.length, "problem")} found in the text.` : "", h.seconds ? `Took ${long(h.seconds)}.` : ""].filter(Boolean).join(" ")
+        + (h.grade ? "" : ` ${h.grade_note || ""}`);
+    } else {
+      const from = performance.now() - (h.elapsed || 0) * 1000, show = () => { get("time").textContent = Math.round((performance.now() - from) / 1000) + " s"; };
+      show();
+      clock = setInterval(show, 1000);
+      later(1.5);
     }
-    if (open || h.state === "completed") out.push(el("p", "muted", "Asked over A2A: Radar's agent gave this task to Trust's agent."));
-    if (box.textContent !== out.map((n) => n.textContent).join("")) box.replaceChildren(...out);     // no change, nothing read aloud again
+    get("link").hidden = !h.report_url;
+    if (h.report_url) { get("link").href = h.report_url; get("link").textContent = done ? "Open the full report on Trust" : "Watch it live on Trust"; }
+    fill(get("table"), attacks.length ? [attackTable(h, open)] : []);
+    get("findings").hidden = !findings.length;
+    get("findings").querySelector("summary").textContent = "Problems in the tools' text, found by fixed rules";
+    fill(get("findings").querySelector("ul"), findings.map(findingItem));
+    get("talk").hidden = !talk.length;
+    fill(get("talk").querySelector("div"), talk.length ? [table(["Time", "Radar asked", "Trust answered"], talk.map(talkRow))] : []);
+    get("note").textContent = open ? "You can close this page and come back."
+      : (h.grade && h.grade_note ? h.grade_note + " " : "") + (h.report_url ? "Trust deletes the full report after 7 days. The result stays here." : "");
   }
 
   function loadHandover() {

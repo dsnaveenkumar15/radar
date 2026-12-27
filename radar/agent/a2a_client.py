@@ -41,14 +41,29 @@ class _Cut(BaseModel):
     @field_validator("*", mode="before")
     @classmethod
     def cut(cls, value):
-        return value[:600] if isinstance(value, str) else value
+        return value[:600] if isinstance(value, str) else value[:MAX_ITEMS] if isinstance(value, list) else value
+
+
+class Try(_Cut):
+    """One model's result; an empty verdict or fix is still to come."""
+    model: str
+    verdict: str = ""
+    fix: str = ""
 
 
 class Attack(_Cut):
     title: str
     tool: str = ""
-    verdict: str
+    verdict: str = ""
     fix: str = ""
+    suggestion: str = ""
+    models: list[Try] = Field(default_factory=list)
+
+
+class Step(_Cut):
+    name: str
+    state: Literal["waiting", "active", "done", "skipped"]
+    seconds: float | None = Field(None, ge=0, allow_inf_nan=False)
 
 
 class Finding(_Cut):
@@ -57,14 +72,20 @@ class Finding(_Cut):
     place: str = ""
 
 
-class _Report(_Cut):
+class _Progress(_Cut):
+    """What an open task shows already."""
+    steps: list[Step] = Field(default_factory=list)
+    attacks: list[Attack] = Field(default_factory=list)
+    report_url: str = Field("", alias="reportUrl")
+
+
+class _Report(_Progress):
     """Trust's artifact. Unknown keys are ignored, so Trust can add to it."""
     grade: Literal["A", "B", "C", "D", "E", "F"] | None = None
     grade_note: str = Field("", alias="gradeNote")
     headline: str
     findings: list[Finding] = Field(default_factory=list)
-    attacks: list[Attack] = Field(default_factory=list)
-    report_url: str = Field("", alias="reportUrl")
+    seconds: float | None = Field(None, ge=0, allow_inf_nan=False)
 
 
 class Handover(BaseModel):
@@ -76,8 +97,11 @@ class Handover(BaseModel):
     headline: str = ""
     findings: list[Finding] = Field(default_factory=list)
     attacks: list[Attack] = Field(default_factory=list)
-    report_url: str = ""
+    steps: list[Step] = Field(default_factory=list)
+    seconds: float | None = None
+    report_url: str = ""                                 # the same page shows the run live and later the full report
     reason: str = ""
+    agent: str = ""                                      # the name on the other agent's card
 
     @property
     def final(self) -> bool:
@@ -128,7 +152,7 @@ def _call(base: str, use) -> Handover:
         raise
     except Exception as exc:                             # network, HTTP status, protocol error: the visitor gets one sentence
         raise NotAnswered(NO_ANSWER) from exc
-    return _handover(task, base)
+    return _handover(task, base).model_copy(update={"agent": _cards[base][1].name[:80]})
 
 
 def _handover(task: pb.Task | None, base: str) -> Handover:
@@ -137,19 +161,24 @@ def _handover(task: pb.Task | None, base: str) -> Handover:
     state = _STATES.get(task.status.state, "failed")     # canceled, or a question nobody here can answer: the task is over
     said = proto_helpers.get_message_text(task.status.message)[:600]
     if state in ("submitted", "working"):
-        return Handover(task_id=task.id, state=state, step=said if state == "working" else "")
+        try:                                             # extra: without it the page still has the step's name
+            shown = _Progress.model_validate(next(iter(proto_helpers.get_data_parts(task.status.message.parts)), {}))
+        except ValidationError:
+            shown = _Progress()
+        return Handover(task_id=task.id, state=state, step=said if state == "working" else "", **_own(shown, base))
     if state != "completed":
         return Handover(task_id=task.id, state=state, reason=said or "Trust's agent could not finish this task.")
     try:
         data = next(d for a in task.artifacts if a.name == ARTIFACT for d in proto_helpers.get_data_parts(a.parts))
-        for key in ("attacks", "findings"):
-            if isinstance(data, dict) and isinstance(data.get(key), list):
-                data[key] = data[key][:MAX_ITEMS]
         report = _Report.model_validate(data)
     except (StopIteration, ValidationError):
         return Handover(task_id=task.id, state="failed", reason=UNREADABLE)
-    link = report.report_url if _same_host(report.report_url, base) else ""
-    return Handover(task_id=task.id, state="completed", **{**report.model_dump(), "report_url": link})
+    return Handover(task_id=task.id, state="completed", **_own(report, base))
+
+
+def _own(answer: _Progress, base: str) -> dict:
+    """The answer's fields, with the link only when it leads to Trust itself."""
+    return {**answer.model_dump(), "report_url": answer.report_url if _same_host(answer.report_url, base) else ""}
 
 
 def hand_over(base_url: str, repo_url: str, message_id: str) -> Handover:

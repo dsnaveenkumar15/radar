@@ -21,7 +21,8 @@ from web.security import client_ip, same_origin
 router = APIRouter(dependencies=[Depends(radar_only)])
 RUN_ID = re.compile(r"[0-9a-f]{16}")
 STREAM_SECONDS = 180
-SENDING_SECONDS, POLL_SECONDS, REPORT_DAYS = 45, 2, 7       # Trust deletes a report after 7 days, so the link ends then
+SENDING_SECONDS, POLL_SECONDS, REPORT_DAYS = 45, 1.4, 7       # Trust deletes a report after 7 days, so the link ends then
+MAX_TALK = 40
 handover_limiter = RateLimiter(per_minute=10, burst=5)
 _polls: dict[str, tuple[float, dict, int]] = {}              # run id -> (asked at, last answer, failures in a row)
 STEPS = (("fetch_inputs", "Read the repo"), ("parse_deps", "Find libraries"), ("ground", "Match changes"), ("index_code", "Search the code"),
@@ -190,12 +191,25 @@ def _last_handover(log: list[dict]) -> dict | None:
 def _shown(event: dict, now: float) -> dict:
     """A saved handover as the page gets it. "sending" is a call in flight; when it is old, that call died."""
     p = {k: v for k, v in event["payload"].items() if k != "message_id"}
+    if p["state"] in ("submitted", "working"):
+        p["elapsed"] = round(now - event["at"], 1)
     if p["state"] == "sending":
         waiting = now - event["at"] < SENDING_SECONDS
         p.update({"state": "submitted"} if waiting else {"state": "failed", "reason": "The handover did not finish. Try again."})
     if p.get("report_url") and now - event["at"] > REPORT_DAYS * 86400:
         p["report_url"] = ""
     return p
+
+
+def _talk(before: list[dict], at: float, call: str, asked: str, h: dict) -> list[dict]:
+    """The conversation so far plus this question; the same question with the same answer is one line with a count."""
+    answered = {"submitted": "Task accepted. Waiting to start.", "working": f"Working. Step: {h['step'] or 'starting'}.",
+                "completed": "Done. The report came with " + (f"grade {h['grade']}." if h["grade"] else "no grade."),
+                "rejected": f"Refused: {h['reason']}", "failed": f"Failed: {h['reason']}"}[h["state"]]
+    line = {"at": round(max(at, 0), 1), "call": call, "asked": asked, "answered": answered, "times": 1}
+    if before and (before[-1]["call"], before[-1]["answered"]) == (call, answered):
+        return before[:-1] + [{**before[-1], "times": before[-1]["times"] + 1}]
+    return (before + [line])[:MAX_TALK]
 
 
 @router.post("/api/agent/runs/{run_id}/handover")
@@ -222,6 +236,9 @@ def hand_over(run_id: str, request: Request, body: HandOver, conn=Depends(_db)):
         runs.add_event(conn, run_id, "handover", {"state": "sending", "message_id": message_id}, now)
     try:
         result = a2a_client.hand_over(request.app.state.settings.trust_a2a_url, run["input"]["repo_url"], message_id).model_dump()
+        card = {"at": 0.0, "call": "Agent card", "asked": "Who are you, and what can you do?", "times": 1,
+                "answered": f"{result['agent']}. Skill: {a2a_client.SKILL}. Speaks A2A 1.0."}
+        result["talk"] = _talk([card], time.time() - now, "SendMessage", "Test the tools of this repository. The visitor confirmed the permission.", result)
     except a2a_client.NotAnswered as exc:
         result = {"state": "failed", "reason": str(exc), "message_id": message_id}
     now = time.time()
@@ -248,7 +265,10 @@ def handover(run_id: str, request: Request, conn=Depends(_db)):
     from radar.agent import a2a_client
     try:
         result = a2a_client.status(base, task_id)
-        answer, failures = result.model_dump(), 0
+        fresh = result.model_dump()
+        elapsed = now - last["at"]
+        answer = {**fresh, "talk": _talk(answer.get("talk") or [], elapsed, "GetTask", "How is the task going?", fresh)}
+        answer, failures = answer if result.final else {**answer, "elapsed": round(elapsed, 1)}, 0
     except a2a_client.NotAnswered:
         failures += 1
         answer = {**answer, "reason": "Trust does not answer right now. The task is not lost; this page keeps asking." if failures > 2 else ""}

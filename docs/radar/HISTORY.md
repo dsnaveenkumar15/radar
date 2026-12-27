@@ -33,6 +33,7 @@ detail.
 | 2026-12-25 | The top area of the first page is a quarter smaller, so the library board shows earlier |
 | 2026-12-25 | Folder tabs in the top bar (the active tab opens into the page), and the radar circle is lines only, on the page colour. The light/dark button is round again in dark mode |
 | 2026-12-27 | Handover to Trust: a finished run on a repository that uses MCP can be given to Trust's red team over A2A 1.0 (`radar/agent/a2a_client.py`). Radar follows the task and keeps grade and attacks with its own run. Off unless `TRUST_A2A_URL` is set. The demo repository `upgrade-demo-tool-agent` got a `server.py` with two deliberately risky tools, so one repository shows both results |
+| 2026-12-27 | The handover has its own light blue section: Trust's steps, a table with one column for each model that fills during the run, a link to watch it live on Trust, and "How the two agents talked". Before, only the words of one sentence changed, and the result named one verdict for both models |
 
 ## Open items
 
