@@ -217,7 +217,8 @@ def build_graph(ctx: Context, checkpointer=None):
         if not_done > 0:
             note = (note + "; " if note else "") + f"{not_done} candidate(s) not investigated"
         ctx.emit("result", {"report": rep, "paths": paths, "verified": [f for f in state.get("verified") or [] if f["verified"]],
-                            "untracked": state.get("untracked") or [], "notes": notes, "budget_note": note})
+                            "untracked": state.get("untracked") or [], "notes": notes, "budget_note": note,
+                            "mcp_library": deps_mod.mcp_library({f"{d['ecosystem']}:{d['name']}" for d in state.get("deps") or []})})
         return {"report": rep, "paths": paths, "budget_note": note}
 
     def after_index(state):

@@ -24,3 +24,5 @@ opentelemetry-sdk==1.46.2
 opentelemetry-exporter-otlp-proto-http==1.46.2
 # read-only MCP server at /mcp (web/mcp.py)
 mcp==2.4.1
+# A2A 1.0: the upgrade agent asks Trust's red team (radar/agent/a2a_client.py)
+a2a-sdk[http-server]==1.4.1

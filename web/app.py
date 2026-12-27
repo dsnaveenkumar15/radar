@@ -62,6 +62,9 @@ def _wire_trust(app: FastAPI, settings: Settings, homes: dict) -> None:
     app.include_router(trust_check.router)
     app.include_router(trust_byok.router)
     _wire_redteam(app, settings)
+    if settings.a2a_enabled:
+        from web import trust_a2a
+        trust_a2a.wire(app, settings)
 
 
 def _wire_redteam(app: FastAPI, settings: Settings) -> None:

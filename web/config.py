@@ -26,6 +26,8 @@ class Settings:
     ask_daily_usd: float = 0.02             # Ask stops for the day when the app's hosted spend reaches this
     openrouter_key: str = ""
     mcp_enabled: bool = False               # serve this app's read-only MCP tools at /mcp (web/mcp.py)
+    a2a_enabled: bool = False               # Trust's red team answers other agents over A2A (web/trust_a2a.py)
+    trust_a2a_url: str = ""                 # Trust's web address, for Radar's handover over A2A (radar/agent/a2a_client.py)
     planets: tuple | None = None            # which planets this deployment serves; default: the planets whose files are present
 
     @staticmethod
@@ -69,6 +71,8 @@ class Settings:
             ask_daily_usd=float(env.get("ASK_DAILY_USD") or 0.02),
             openrouter_key=env.get("OPENROUTER_API_KEY", ""),
             mcp_enabled=env.get("MCP_ENABLED", "0") == "1",
+            a2a_enabled=env.get("A2A_ENABLED", "0") == "1",
+            trust_a2a_url=(env.get("TRUST_A2A_URL") or "").rstrip("/"),
             planets=_planets(env.get("PLANETS", "")),
         )
 

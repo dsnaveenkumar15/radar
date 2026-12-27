@@ -1,7 +1,7 @@
 # Radar options guide
 
 What every page and option in Radar does, what it costs and where it lives in the code. Numbers are from the code and
-the site as rebuilt on 2026-12-25.
+the site as rebuilt on 2026-12-25; the handover to Trust was added on 2026-12-27.
 
 ## The one-line answer
 
@@ -65,6 +65,9 @@ Old addresses still work: `/archive`, `/trends`, `/agent` (redirects to `/upgrad
   Radar's recorded API changes, index usage in your code (plain Python); then plan and investigate (models); then **code
   verifies every finding's quote against the real file**; then it writes the migration plan.
 - **Outputs:** the plan and findings on the run page, a downloadable patch (`patch.diff`) and an issue text (`issue.md`).
+- **Hand over to Trust:** offered after a finished run if the project uses MCP (`mcp`, `fastmcp` or `@modelcontextprotocol/sdk`). Tick
+  "I may test this repository", then Trust's red team attacks the project's tools and Radar shows its state, grade, attacks and a link to
+  the full report. Asked over A2A 1.0. It uses no model on Radar's side; Trust's limits apply, and all of Radar's visitors share them.
 - **Recorded runs:** three demo repositories under `upgrade-demo-*` show finished runs without spending anything.
 - **Limits:** about $0.05, 60,000 tokens, 30 tool calls and 180 seconds per run, up to 8 candidates, 3 runs a day per
   visitor, 2 at once, a daily spend cap (live: $1.00). Public repositories only. Findings are kept 30 days; the code is
@@ -107,6 +110,9 @@ Old addresses still work: `/archive`, `/trends`, `/agent` (redirects to `/upgrad
   findings; Ask removes any sentence that cannot cite an item.
 - "What does it cost?" Digest notes are capped at $0.03 a day; an agent run at about $0.05; the file check and data
   questions cost nothing.
+- "Do your agents work together?" Yes, across the two apps: Radar's agent gives Trust's agent a task over A2A, an open standard. Inside one
+  run there is one agent, and code moves it from step to step.
+- "What if Trust is down?" The page says so in one sentence. The upgrade result is already there and does not change.
 
 ## Do not claim
 

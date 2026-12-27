@@ -44,6 +44,14 @@ def test_full_run_confirms_verifies_and_reports():
     types = [t for t, _ in events]
     assert types[0] == "node" and "tool" in types and "verify" in types
     assert [t for t in types if t != "node"][-1] == "result"          # the report node's own "end" event follows it
+    assert next(p for t, p in events if t == "result")["mcp_library"] == ""
+
+
+def test_the_result_names_the_mcp_library_a_project_uses(monkeypatch):
+    monkeypatch.setitem(FILES, "requirements.txt", "x==2.0.0\nmcp[cli]==1.30.0\n")      # nothing outdated, so no model call
+    events = []
+    run_graph(ctx({}, events), "run1")
+    assert next(p for t, p in events if t == "result")["mcp_library"] == "mcp"
 
 
 def test_invalid_tool_call_is_retried_then_inconclusive():

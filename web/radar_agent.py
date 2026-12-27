@@ -3,6 +3,7 @@
 run over a same-origin server-sent-events stream that reads the event log, so a reload resumes where it left off."""
 import json
 import re
+import secrets
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -10,15 +11,19 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from core.agent.stream import follow, response as stream_response
-from core.db import connect
-from radar.agent import inputs, runs
+from core.db import connect, tx
+from radar.agent import deps, inputs, runs
 from web import radar_samples
 from web.radar_site import radar_only
+from web.ratelimit import RateLimiter
 from web.security import client_ip, same_origin
 
 router = APIRouter(dependencies=[Depends(radar_only)])
 RUN_ID = re.compile(r"[0-9a-f]{16}")
 STREAM_SECONDS = 180
+SENDING_SECONDS, POLL_SECONDS, REPORT_DAYS = 45, 2, 7       # Trust deletes a report after 7 days, so the link ends then
+handover_limiter = RateLimiter(per_minute=10, burst=5)
+_polls: dict[str, tuple[float, dict, int]] = {}              # run id -> (asked at, last answer, failures in a row)
 STEPS = (("fetch_inputs", "Read the repo"), ("parse_deps", "Find libraries"), ("ground", "Match changes"), ("index_code", "Search the code"),
          ("plan", "Plan"), ("investigate", "Investigate"), ("verify", "Verify"), ("report", "Write the fix"))
 
@@ -142,7 +147,7 @@ def run_page(run_id: str, request: Request, conn=Depends(_db)):
     from web.app import render
     run = _run_or_404(conn, run_id)
     live = run["status"] in ("queued", "running")
-    response = render(request, "radar_agent_run.html", run=run, live=live, steps=STEPS, seconds=None if live else seconds(run),
+    response = render(request, "radar_agent_run.html", run=run, live=live, steps=STEPS, handover=_can_ask_trust(request, run), seconds=None if live else seconds(run),
                       name=str(run["input"].get("repo_url") or run["input"].get("filename") or "pasted file").replace("https://github.com/", ""))
     response.headers["X-Robots-Tag"] = "noindex"
     return response
@@ -160,3 +165,101 @@ def issue(run_id: str, conn=Depends(_db)):
     run = _run_or_404(conn, run_id)
     return PlainTextResponse(((run.get("result") or {}).get("report") or {}).get("issue_markdown") or "",
                              headers={"Content-Disposition": f'attachment; filename="upgrade-{run_id}.md"'})
+
+
+class HandOver(BaseModel):
+    consent: bool
+
+
+def _can_ask_trust(request: Request, run: dict) -> bool:
+    return bool(request.app.state.settings.trust_a2a_url and run["input"].get("repo_url"))
+
+
+def _uses_mcp(log: list[dict]) -> bool:
+    done = next((e["payload"] for e in reversed(log) if e["type"] == "result"), {})
+    if "mcp_library" in done:
+        return bool(done["mcp_library"])
+    paths = {str(p.get("package")) for p in done.get("paths") or [] if isinstance(p, dict)}      # a run from before the field existed
+    return bool(deps.mcp_library(paths | {str(name) for name in done.get("untracked") or []}))
+
+
+def _last_handover(log: list[dict]) -> dict | None:
+    return next((e for e in reversed(log) if e["type"] == "handover"), None)
+
+
+def _shown(event: dict, now: float) -> dict:
+    """A saved handover as the page gets it. "sending" is a call in flight; when it is old, that call died."""
+    p = {k: v for k, v in event["payload"].items() if k != "message_id"}
+    if p["state"] == "sending":
+        waiting = now - event["at"] < SENDING_SECONDS
+        p.update({"state": "submitted"} if waiting else {"state": "failed", "reason": "The handover did not finish. Try again."})
+    if p.get("report_url") and now - event["at"] > REPORT_DAYS * 86400:
+        p["report_url"] = ""
+    return p
+
+
+@router.post("/api/agent/runs/{run_id}/handover")
+def hand_over(run_id: str, request: Request, body: HandOver, conn=Depends(_db)):
+    """Give the run's repository to Trust's red team over A2A. One run has one task: a second press gets the first one."""
+    if not same_origin(request):
+        raise HTTPException(403, "cross-site request refused")
+    run = _run_or_404(conn, run_id)
+    if not body.consent:
+        raise HTTPException(400, "Tick the box to confirm you may test this repository.")
+    if run["status"] != "done" or not _can_ask_trust(request, run) or not _uses_mcp(runs.events(conn, run_id)):
+        raise HTTPException(409, "This run cannot be handed over to Trust.")
+    if handover_limiter.check(client_ip(request, request.app.state.settings.trust_proxy)) > 0:
+        raise HTTPException(429, "Too many tries. Wait a minute, then try again.")
+    from radar.agent import a2a_client                       # the SDK loads only when it is used
+    now = time.time()
+    with tx(conn):                                           # look and reserve under one write lock: two tabs cannot both send
+        last = _last_handover(runs.events(conn, run_id))
+        if last and _shown(last, now)["state"] in ("submitted", "working", "completed"):
+            return _shown(last, now)
+        # Trust never answered the last message: the same id again, so Trust can see it is the same request.
+        unsent = last and last["payload"].get("message_id")
+        message_id = unsent or secrets.token_hex(16)
+        runs.add_event(conn, run_id, "handover", {"state": "sending", "message_id": message_id}, now)
+    try:
+        result = a2a_client.hand_over(request.app.state.settings.trust_a2a_url, run["input"]["repo_url"], message_id).model_dump()
+    except a2a_client.NotAnswered as exc:
+        result = {"state": "failed", "reason": str(exc), "message_id": message_id}
+    now = time.time()
+    runs.add_event(conn, run_id, "handover", result, now)
+    _polls.pop(run_id, None)
+    return _shown({"payload": result, "at": now}, now)
+
+
+@router.get("/api/agent/runs/{run_id}/handover")
+def handover(run_id: str, request: Request, conn=Depends(_db)):
+    """Where the handover stands: none (not offered), offer, or the task. Trust is asked only while the task is open."""
+    run, now = _run_or_404(conn, run_id), time.time()
+    log = runs.events(conn, run_id)
+    last = _last_handover(log)
+    if last is None:
+        offered = run["status"] == "done" and _can_ask_trust(request, run) and _uses_mcp(log)
+        return {"state": "offer" if offered else "none"}
+    shown, task_id, base = _shown(last, now), last["payload"].get("task_id"), request.app.state.settings.trust_a2a_url
+    if shown["state"] not in ("submitted", "working") or not task_id or not base:
+        return shown
+    asked, answer, failures = _polls.get(run_id, (0.0, shown, 0))
+    if time.monotonic() - asked < POLL_SECONDS:              # several tabs: one question to Trust
+        return answer
+    from radar.agent import a2a_client
+    try:
+        result = a2a_client.status(base, task_id)
+        answer, failures = result.model_dump(), 0
+    except a2a_client.NotAnswered:
+        failures += 1
+        answer = {**answer, "reason": "Trust does not answer right now. The task is not lost; this page keeps asking." if failures > 2 else ""}
+        result = None
+    if result is not None and result.final:                  # kept here, so Trust is never asked again
+        with tx(conn):
+            if _last_handover(runs.events(conn, run_id))["payload"].get("state") in ("submitted", "working"):
+                runs.add_event(conn, run_id, "handover", answer, now)
+        _polls.pop(run_id, None)
+        return answer
+    if len(_polls) > 1000:
+        _polls.clear()
+    _polls[run_id] = (time.monotonic(), answer, failures)
+    return answer

@@ -124,6 +124,9 @@ tracked AI libraries are upgraded. Spec: `docs/superpowers/specs/2026-10-06-rada
   `UPDATE agent_runs SET showcase=1 WHERE id='...'` (in the app database). Replays cost nothing and never expire.
 - **Evaluation:** `python -m evals.radar_agent_eval` scores 8 offline cases (precision at least 0.9, recall at least 0.8; CI
   runs the same gate); `--live` runs the same cases with the real models for a few cents before a deploy.
+- **Handover to Trust (A2A 1.0):** with `TRUST_A2A_URL` set to Trust's web address, a finished run on a repository that uses MCP can
+  be given to Trust's red team. Radar reads Trust's agent card, sends the task, follows it and keeps grade and attacks with its own
+  run. No model call on Radar's side (`radar/agent/a2a_client.py`).
 - Runs execute on background threads in the web container; a restart marks runs in flight as failed. No checkpoint
   store is used in production (the graph accepts one: state holds the repo files).
 

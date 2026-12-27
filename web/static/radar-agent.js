@@ -154,12 +154,74 @@
     clearInterval(tick);
   }
 
+  // The handover to Trust's agent over A2A. The page asks Radar's server, and that asks Trust.
+  const panel = document.getElementById("handover");
+  const later = (seconds) => setTimeout(() => loadHandover(), seconds * 1000);
+
+  function attackItem(a) {
+    const li = el("li");
+    li.append(el("b", null, a.title), `: ${a.verdict}.`);
+    if (a.tool) li.append(" Tool: ", el("code", null, a.tool), ".");
+    if (a.fix && a.fix !== "not run") li.append(` Trust's suggested rewrite ${a.fix}.`);
+    return li;
+  }
+
+  function showHandover(h) {
+    const form = document.getElementById("handover-form"), box = document.getElementById("handover-state");
+    const open = h.state === "submitted" || h.state === "working", ask = ["offer", "rejected", "failed"].includes(h.state);
+    panel.hidden = h.state === "none";
+    form.hidden = !ask;
+    form.querySelector("button").disabled = false;
+    const out = [];
+    if (open) {
+      out.push(el("p", null, h.step ? `Trust's agent is working. Step now: ${h.step}.` : "Trust's agent has the task and starts soon."),
+               el("p", "muted", "This takes a few minutes. You can close this page and come back."));
+      if (h.reason) out.push(el("p", "notice", h.reason));
+      later(3);
+    } else if (h.state === "completed") {
+      out.push(el("h3", null, h.grade ? `Trust's grade: ${h.grade}` : "No grade"), el("p", null, h.headline));
+      if (h.grade_note) out.push(el("p", "muted", h.grade_note));
+      if (h.attacks.length) { const ul = el("ul", "changes"); ul.append(...h.attacks.map(attackItem)); out.push(ul); }
+      if (h.report_url) {
+        const a = el("a", "btn btn-quiet", "Open the full report on Trust"), p = el("p", "row");
+        a.href = h.report_url;
+        p.append(a);
+        out.push(p, el("p", "muted", "Trust deletes the full report after 7 days. The grade stays here."));
+      }
+    } else if (h.state !== "none" && h.state !== "offer") {
+      out.push(el("p", "notice", h.reason || "The handover did not work. Try again."));
+    }
+    if (open || h.state === "completed") out.push(el("p", "muted", "Asked over A2A: Radar's agent gave this task to Trust's agent."));
+    if (box.textContent !== out.map((n) => n.textContent).join("")) box.replaceChildren(...out);     // no change, nothing read aloud again
+  }
+
+  function loadHandover() {
+    if (!panel) return;
+    fetch(`/api/agent/runs/${runId}/handover`).then((r) => (r.ok ? r.json() : Promise.reject())).then(showHandover).catch(() => later(10));
+  }
+
+  if (panel) {
+    document.getElementById("handover-form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const button = ev.target.querySelector("button");
+      button.disabled = true;
+      const say = (text) => { button.disabled = false; document.getElementById("handover-state").replaceChildren(el("p", "notice", text)); };
+      try {
+        const r = await fetch(`/api/agent/runs/${runId}/handover`, {method: "POST", headers: {"content-type": "application/json"},
+          body: JSON.stringify({consent: document.getElementById("handover-consent").checked})});
+        const data = await r.json().catch(() => ({}));
+        if (r.ok) showHandover(data); else say(typeof data.detail === "string" ? data.detail : "The handover did not work. Try again.");
+      } catch { say("The page could not reach Radar. Check your connection and try again."); }
+    });
+  }
+
   if (live) {
     const es = new EventSource(`/api/agent/runs/${runId}/events`);
     es.onmessage = (m) => apply(JSON.parse(m.data));
-    es.addEventListener("end", () => { es.close(); clearInterval(tick); });
+    es.addEventListener("end", () => { es.close(); clearInterval(tick); loadHandover(); });
   } else {
     clearInterval(tick);
+    loadHandover();
     fetch(`/api/agent/runs/${runId}/all`).then((r) => r.json()).then(async (all) => {
       results.replaceChildren();
       for (const e of all) if (e.type === "result" || e.type === "error") apply(e);       // the answer first, then the steps play

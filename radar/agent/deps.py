@@ -13,6 +13,12 @@ _EXACT_PY = re.compile(r"^==\s*([A-Za-z0-9.+!_-]+)\s*$")
 _EXACT_NPM = re.compile(r"^=?v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$")
 _YARN_HEAD = re.compile(r'^"?(@?[^@"\s]+)@[^:]*"?:\s*$')
 _YARN_VERSION = re.compile(r'^\s+version\s+"([^"]+)"')
+MCP_LIBRARIES = ("pypi:mcp", "pypi:fastmcp", "npm:@modelcontextprotocol/sdk")
+
+
+def mcp_library(packages) -> str:
+    """The MCP library among `ecosystem:name` packages, or "": a project that has one can have tools worth attacking."""
+    return next((p.partition(":")[2] for p in MCP_LIBRARIES if p in packages), "")
 
 
 def normalize_pypi(name: str) -> str:
