@@ -46,7 +46,9 @@ class GitHubRateLimited(RateLimited):
 class GitHub:
     def __init__(self, conn, token: str | None = None, client: httpx.Client | None = None, clock=time.time):
         self.conn, self.clock = conn, clock
-        self.client = client or httpx.Client(timeout=30, follow_redirects=True)
+        # A short connect limit: GitHub has several addresses for one name, and httpx tries them one after the other. One dead
+        # address then costs 3 seconds and not 30.
+        self.client = client or httpx.Client(timeout=httpx.Timeout(30, connect=3), follow_redirects=True)
         self.headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
                         "User-Agent": "atlas-trust"}
         if token:

@@ -133,3 +133,8 @@ def test_releases_skips_drafts_and_normalises(conn):
 def test_repo_from_url_lives_in_core():
     from core.github import repo_from_url
     assert repo_from_url("https://github.com/Acme/Weather.git") == "acme/weather"
+
+
+def test_one_dead_address_of_github_does_not_hold_a_run_for_long():
+    limits = GitHub(None).client.timeout
+    assert limits.connect == 3 and limits.read == 30
