@@ -27,6 +27,8 @@ def test_a_strong_model_can_be_asked_to_think_less_and_only_the_strong_ones():
     cfg = load_agent_config("ARCHITECT_", {"OPENROUTER_API_KEY": "k", "ARCHITECT_ENABLED": "1", "ARCHITECT_FAST_MODELS": "fast/a",
                                            "ARCHITECT_STRONG_MODELS": "strong/b", "ARCHITECT_STRONG_EFFORT": "low"})
     make = chat_factory(cfg)
+    assert (make("strong/b").extra_body["max_tokens"], make("fast/a").extra_body["max_tokens"]) == (32_000, 16_000)
+    assert "max_completion_tokens" not in make("fast/a")._get_request_payload([("user", "hi")])      # no provider lists that name
     assert make("strong/b").extra_body["reasoning"] == {"effort": "low"}
     assert "reasoning" not in make("fast/a").extra_body
     assert "reasoning" not in chat_factory(load_agent_config("AGENT_", {"OPENROUTER_API_KEY": "k", "AGENT_STRONG_MODELS": "strong/b"}))("strong/b").extra_body

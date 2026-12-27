@@ -4,12 +4,15 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-from core.agent import recorder, tracing
+from core.agent import recorder, timed_http, tracing
 from core.agent.breaker import SHARED, is_outage
 
 # USD per million tokens charged when the provider reports no cost and the model has no listed price:
 # overcounting keeps the daily cap from failing open.
 FALLBACK_PRICE = (1.0, 4.0)
+# Longest answer in tokens, by the kind of model. The longest good one on the live sites had about 10,000; without a limit a model
+# that repeats itself writes until its own maximum, which can be 900,000.
+MAX_ANSWER, MAX_LONG_ANSWER = 16_000, 32_000
 
 
 class BudgetExceeded(Exception):
@@ -53,11 +56,15 @@ def chat_factory(config):
     from langchain_openai import ChatOpenAI
 
     def make(name: str):
+        # Under this name in the body: the SDK would send max_completion_tokens, which no provider of these models lists, and
+        # with require_parameters that leaves nobody to answer.
+        limit = {"max_tokens": MAX_LONG_ANSWER if name in config.strong_models else MAX_ANSWER}
         extra = {"reasoning": {"effort": config.strong_effort}} if config.strong_effort and name in config.strong_models else {}
         return ChatOpenAI(model=name, api_key=config.api_key, base_url=config.base_url, timeout=60, max_retries=0,
+                          http_client=timed_http.client(),       # the total limit; `timeout` counts only silence
                           temperature=0, extra_body={"provider": {"data_collection": "allow" if name in config.public_models else "deny",
                                                                   "require_parameters": True},
-                                                     "usage": {"include": True}, **extra})
+                                                     "usage": {"include": True}, **limit, **extra})
     return make
 
 
@@ -127,6 +134,7 @@ class Gateway:
                 continue
             model, at = self.factory(name), time.time()
             with tracing.chat(name, backup=i > 0, breaker=state) as span:
+                limit = timed_http.ends.set(time.monotonic() + timed_http.SHORT.get(role, timed_http.LONG))
                 try:
                     msg = (model.bind_tools(tools) if tools else model).invoke(messages)
                 except BudgetExceeded:
@@ -138,6 +146,8 @@ class Gateway:
                     if self.breaker:
                         self.breaker.record(name, failed=is_outage(exc))
                     continue
+                finally:
+                    timed_http.ends.reset(limit)
                 if self.breaker:
                     self.breaker.record(name, failed=False)
                 usd, tokens = self._cost(name, msg)

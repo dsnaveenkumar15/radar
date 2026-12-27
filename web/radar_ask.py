@@ -6,6 +6,7 @@ from fastapi.responses import HTMLResponse
 import httpx
 from pydantic import BaseModel, Field
 
+from core.agent.timed_http import timed
 from core.control import prompts
 from core.control.spend import CappedBackend
 from core.openrouter import OpenRouterBackend
@@ -20,7 +21,7 @@ from web.security import client_ip
 router = APIRouter(dependencies=[Depends(radar_only)])
 
 
-CLIENT = httpx.Client(timeout=30)
+CLIENT = httpx.Client(timeout=30, transport=timed(60))
 
 
 def hosted_backend(conn, settings, inner=None):

@@ -57,6 +57,7 @@
     "web/mcp.py",
     "tests/test_web_mcp.py",
     "tests/test_core_agent_breaker.py",
+    "tests/test_core_agent_timed_http.py",
     "tests/test_core_agent_tracing.py",
     "tests/test_core_control_store.py",
     "tests/test_core_control_brake.py",

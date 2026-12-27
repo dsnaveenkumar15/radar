@@ -6,6 +6,7 @@ import time
 
 import httpx
 
+from core.agent.timed_http import timed
 from core.llm import AuthExpired, BackendError, Prompt, RateLimited
 
 
@@ -69,11 +70,11 @@ class OpenRouterBackend:
     def __init__(self, model: str, api_key: str, base_url: str = "https://openrouter.ai/api/v1", client: httpx.Client | None = None,
                  clock=time.time):
         self.model, self.api_key, self.base_url, self.clock = model, api_key, base_url.rstrip("/"), clock
-        self.client = client or httpx.Client(timeout=120)
+        self.client = client or httpx.Client(timeout=120, transport=timed(300))
         self.last_usage = {"usd": 0.0, "tokens": 0}
 
     def __call__(self, prompt: Prompt, json_schema: dict) -> str:
-        body = {"model": self.model, "temperature": 0, "usage": {"include": True},
+        body = {"model": self.model, "temperature": 0, "max_tokens": 32_000, "usage": {"include": True},
                 "provider": {"data_collection": "deny"},
                 "messages": [{"role": "system", "content": prompt.system + " Reply with one JSON object only, matching this "
                                                                          "JSON schema: " + json.dumps(json_schema, separators=(",", ":"))},
