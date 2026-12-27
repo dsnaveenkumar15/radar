@@ -37,6 +37,7 @@ detail.
 | 2026-12-27 | A model call has a total time limit (`core/agent/timed_http.py`): 45 seconds, 150 for long writing, then the backup model answers. An answer has a longest length too: 16,000 tokens, 32,000 for writing. Before, a model that did not stop writing (94,000 tokens) held a Radar run for six minutes, because the old timeout counted only silence |
 | 2026-12-27 | Five live runs a day for each visitor instead of three. The limits in dollars for a run and a day are unchanged |
 | 2026-12-27 | Reading a repository no longer stands still for 30 seconds: one of GitHub's four file addresses does not answer from our server, and Radar now goes to the next address after 3 seconds (`core/github.py`) |
+| 2026-12-27 | The model that plans and writes the fix is asked to think less (`strong_effort="low"`, as in Trust and Blueprints). Before, the plan step took between 2 and 111 seconds for the same small repository. The model that investigates each line is unchanged |
 
 ## Open items
 

@@ -6,7 +6,7 @@ from core.agent.config import AgentConfig, env_list as _list, env_prices as _pri
 
 
 def load_config(env=os.environ) -> AgentConfig:
-    return load_agent_config("AGENT_", env)
+    return load_agent_config("AGENT_", env, strong_effort="low")      # without it the plan took 2 to 111 seconds of thinking
 
 
 def models_for(cfg: AgentConfig, mode: str) -> dict[str, list[str]]:

@@ -45,6 +45,7 @@ def test_config_from_env():
                        "AGENT_STRONG_MODELS": "c", "AGENT_PRICES": "a=0.3/1.1;c=0.5/2"})
     assert cfg.enabled and cfg.fast_models == ["a", "b"] and cfg.prices["a"] == (0.3, 1.1) and cfg.daily_usd == 1.0
     assert not load_config({}).enabled
+    assert load_config({}).strong_effort == "low" and load_config({"AGENT_STRONG_EFFORT": "high"}).strong_effort == "high"
 
 
 def test_budget_exceeded_from_a_model_propagates_and_failures_do_not_echo_provider_text():

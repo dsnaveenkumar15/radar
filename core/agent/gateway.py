@@ -59,7 +59,8 @@ def chat_factory(config):
         # Under this name in the body: the SDK would send max_completion_tokens, which no provider of these models lists, and
         # with require_parameters that leaves nobody to answer.
         limit = {"max_tokens": MAX_LONG_ANSWER if name in config.strong_models else MAX_ANSWER}
-        extra = {"reasoning": {"effort": config.strong_effort}} if config.strong_effort and name in config.strong_models else {}
+        # Only the first strong model: a backup further down may be the fast model, which keeps its own depth of thought.
+        extra = {"reasoning": {"effort": config.strong_effort}} if config.strong_effort and name in config.strong_models[:1] else {}
         return ChatOpenAI(model=name, api_key=config.api_key, base_url=config.base_url, timeout=60, max_retries=0,
                           http_client=timed_http.client(),       # the total limit; `timeout` counts only silence
                           temperature=0, extra_body={"provider": {"data_collection": "allow" if name in config.public_models else "deny",
