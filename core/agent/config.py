@@ -35,7 +35,7 @@ class AgentConfig:
     run_tool_calls: int = 30
     run_seconds: int = 180
     max_candidates: int = 8
-    per_ip_day: int = 3
+    per_ip_day: int = 5
     concurrent: int = 2
     queue: int = 3
     free_calls_day: int = 0                                     # 0 = no daily cap on free-model calls

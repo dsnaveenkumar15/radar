@@ -69,7 +69,7 @@ Old addresses still work: `/archive`, `/trends`, `/agent` (redirects to `/upgrad
   "I may test this repository", then Trust's red team attacks the project's tools. Radar shows it live: the steps, a table with each attack and each model's result, the time and a link to
   watch it on Trust. Then grade, what Trust's fix changed, what fixed rules found in the text, and the conversation of the two agents. Asked over A2A 1.0. It uses no model on Radar's side; Trust's limits apply, and all of Radar's visitors share them.
 - **Recorded runs:** three demo repositories under `upgrade-demo-*` show finished runs without spending anything.
-- **Limits:** about $0.05, 60,000 tokens, 30 tool calls and 180 seconds per run, up to 8 candidates, 3 runs a day per
+- **Limits:** about $0.05, 60,000 tokens, 30 tool calls and 180 seconds per run, up to 8 candidates, 5 runs a day per
   visitor, 2 at once, a daily spend cap (live: $1.00). Public repositories only. Findings are kept 30 days; the code is
   discarded after the run. The page says when live runs are switched off.
 - **Honest limit:** it matches code to recorded API changes statically. A behaviour change inside a function with the same

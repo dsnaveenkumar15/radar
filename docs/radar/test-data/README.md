@@ -30,7 +30,7 @@ Those two show the honest limits: Radar says what it does not cover.
 
 ## 2. My GitHub repo (a public GitHub repo, small model, costs a few cents)
 
-Limits: $0.05 per run, 3 runs a day per visitor. Paste a repo URL under "My GitHub repo".
+Limits: $0.05 per run, 5 runs a day per visitor. Paste a repo URL under "My GitHub repo".
 
 The best repos for a demo are our own three small apps, because their result was recorded. A new run can differ: Radar's
 data grows and a model decides.
